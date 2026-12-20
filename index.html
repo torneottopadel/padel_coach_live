@@ -206,6 +206,10 @@ body{background:radial-gradient(55% 38% at 88% 6%,rgba(48,209,88,.22),transparen
 <dialog id="dlgSet"><div class="sheet glass"><h3>Chiudere il set?</h3><p id="setMsg" style="color:var(--label-2)"></p>
   <div class="two"><button class="btn ghost" data-close>Annulla</button><button class="btn go" id="confirmSet">Chiudi set</button></div></div></dialog>
 
+<dialog id="dlgReset"><div class="sheet glass"><h3>Iniziare una nuova partita?</h3>
+  <p style="color:var(--label-2)">Punteggio, set e punti sul campo vengono azzerati. Le impostazioni restano.</p>
+  <button class="btn go" data-reset="keep">Stessi giocatori</button><button class="btn blue" data-reset="clear">Nuovi giocatori</button><button class="btn ghost" data-close>Annulla</button></div></dialog>
+
 <div class="toast glass" id="toast" role="status"></div>
 
 <script>
@@ -302,7 +306,8 @@ $("#btnStop").onclick=()=>{if(S.sets.length>=maxSets())return toast("Set già tu
 $("#confirmSet").onclick=()=>{S.sets.push([...S.games]);S.games=[0,0];$("#dlgSet").close();closePop();render()};
 $("#btnAnalysis").onclick=()=>toast("Analisi e PDF: arrivano con l'engine");
 
-$("#btnReset").onclick=e=>{const b=e.target;if(b.dataset.ok){S.games=[0,0];S.sets=[];S.ev=[];$$("#mid input").forEach(i=>i.value="");b.dataset.ok="";b.textContent="Nuova partita";render();toast("Nuova partita pronta")}else{b.dataset.ok="1";b.textContent="Tocca ancora: azzera punteggio, punti e nomi";setTimeout(()=>{b.dataset.ok="";b.textContent="Nuova partita"},3000)}};
+$("#btnReset").onclick=()=>{$("#dlgSetup").close();$("#dlgReset").showModal()};
+$$("[data-reset]").forEach(b=>b.onclick=()=>{S.games=[0,0];S.sets=[];S.ev=[];closePop();if(b.dataset.reset==="clear")$$("#mid input").forEach(i=>i.value="");$("#dlgReset").close();render();toast("Nuova partita pronta")});
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 const had=load();render();if(!had)$("#dlgSetup").showModal();
 </script>
