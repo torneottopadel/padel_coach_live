@@ -1,4 +1,4 @@
-# Padel Coach Live
+# Padel Coach Live · Beta 0.5
 
 Lavagna per osservazioni selettive a bordo campo. Il punteggio è manuale e indipendente dagli eventi. La sessione corrente resta in IndexedDB sul dispositivo. Esporta il PDF prima di iniziare una nuova partita.
 

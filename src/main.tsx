@@ -625,6 +625,7 @@ function App({ start }: { start: State }) {
               </button>
               <h3>Analisi IA · futura</h3>
               <p>Integrazione API non attiva. Nessuna chiave richiesta.</p>
+              <small>Padel Coach Live · Beta 0.5</small>
             </>
           )}
           {modal === "report" && (
