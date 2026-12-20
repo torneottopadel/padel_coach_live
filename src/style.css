@@ -648,3 +648,19 @@ main {
     left: calc(100% + 9px);
   }
 }
+header .release {
+  margin: 0 auto 0 12px;
+  background: var(--soft);
+  padding: 5px 9px;
+  border-radius: 12px;
+  letter-spacing: 0.2px;
+  text-transform: none;
+  white-space: nowrap;
+}
+@media (max-height: 700px) and (orientation: landscape) {
+  header .release {
+    margin: auto;
+    padding: 4px;
+    font-size: 10px;
+  }
+}

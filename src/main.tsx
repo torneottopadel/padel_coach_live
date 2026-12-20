@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
@@ -28,6 +29,9 @@ import {
   type Action,
 } from "./model";
 import "./style.css";
+const release = version.endsWith("-beta")
+  ? "Beta " + version.split(".").slice(0, 2).join(".")
+  : version;
 const db = new Dexie("PadelCoachManager");
 db.version(1).stores({ session: "id" });
 const root = createRoot(document.getElementById("root")!);
@@ -180,6 +184,7 @@ function App({ start }: { start: State }) {
     <main className={["auto", "day", "night"][s.theme] + " turf" + s.terrain}>
       <header>
         <span className="brand" role="img" aria-label="Padel Coach Live" />
+        <small className="release">{release}</small>
         <button aria-label="Impostazioni" onClick={() => open("settings")}>
           <Settings />
         </button>
@@ -625,7 +630,7 @@ function App({ start }: { start: State }) {
               </button>
               <h3>Analisi IA · futura</h3>
               <p>Integrazione API non attiva. Nessuna chiave richiesta.</p>
-              <small>Padel Coach Live · Beta 0.5</small>
+              <small>Padel Coach Live · {release}</small>
             </>
           )}
           {modal === "report" && (
