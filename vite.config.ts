@@ -3,8 +3,15 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   plugins: [
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       manifest: {
+        lang: "it",
+        display: "fullscreen",
+        display_override: ["fullscreen", "standalone"],
+        start_url: "/",
+        scope: "/",
+        orientation: "any",
+        background_color: "#102139",
         name: "Padel Coach Live",
         short_name: "Padel Coach Live",
         theme_color: "#102139",
@@ -15,6 +22,7 @@ export default defineConfig({
         })),
       },
       workbox: {
+        clientsClaim: true,
         cacheId: "padel-live-v2",
         globPatterns: ["**/*.{html,js,css,png,ico,woff2}"],
       },

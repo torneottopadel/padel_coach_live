@@ -47,10 +47,32 @@ export type Hit = {
   game: number;
 };
 export type Action =
-  { type: "game" | "swap" | "set"; team?: number } | { type: "hit"; hit: Hit };
+  | { type: "remove"; index: number }
+  | { type: "game" | "swap" | "set"; team?: number }
+  | { type: "hit"; hit: Hit }
+  | { type: "edit"; index: number; hit: Hit };
 export const initial = {
   names: ["", "", "", ""],
-  count: 4,
+  notes: "",
+  visibleMode: 0,
+  lastN: 10,
+  dotSize: 1,
+  awake: true,
+  haptic: true,
+  report: {
+    teams: true,
+    sets: true,
+    zones: true,
+    shots: true,
+    score: true,
+    individual: true,
+    maps: true,
+    advice: true,
+    history: false,
+    notes: false,
+  },
+  observedTeam: -1,
+  orientation: 0,
   fmt: 0,
   rule: 0,
   attack: 4,
@@ -71,6 +93,8 @@ export function replay(s: State) {
     if (a.type === "swap") flipped = !flipped;
     if (a.type === "game") games[a.team!]++;
     if (a.type === "hit") hits.push(a.hit);
+    if (a.type === "remove") hits.splice(a.index, 1);
+    if (a.type === "edit") hits[a.index] = a.hit;
     if (a.type === "set") {
       sets.push(games);
       wins[Number(games[1] > games[0])]++;
@@ -88,4 +112,27 @@ export function replay(s: State) {
   };
 }
 export const player = (s: State, i: number) =>
-  s.names[i].trim() || "Giocatore " + (s.count === 2 ? i / 2 + 1 : i + 1);
+  s.names[i].trim() || "Giocatore " + (i + 1);
+
+// Keep previously recorded players available when the coach changes sides.
+export function reportPlayers(s: State, hits: Hit[]) {
+  return [0, 1, 2, 3].filter(
+    (i) =>
+      s.observedTeam < 0 ||
+      Math.floor(i / 2) === s.observedTeam ||
+      hits.some((h) => Math.floor(h.p / 2) === Math.floor(i / 2)),
+  );
+}
+
+export const sections: Record<keyof State["report"], string> = {
+  teams: "Squadre e giocatori",
+  sets: "Analisi per set",
+  zones: "Zone",
+  shots: "Colpi",
+  score: "Andamento del punteggio",
+  individual: "Schede individuali",
+  maps: "Mappe degli eventi",
+  advice: "Suggerimenti tecnici",
+  history: "Cronologia degli eventi",
+  notes: "Note dell’allenatore",
+};

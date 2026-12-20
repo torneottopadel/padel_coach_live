@@ -23,7 +23,7 @@ try {
   await button("Cambio campo").tap();
   const b = await button("Campo").boundingBox();
   await button("Campo").tap({
-    position: { x: b.width - 50, y: b.height - 80 },
+    position: { x: b.width - 95, y: b.height - 130 },
   });
   assert.equal(await p.locator("h2").innerText(), "Marco");
   await button("Rosso").click({ delay: 500 });
@@ -37,7 +37,7 @@ try {
   await button("Report").tap();
   assert.equal(await p.locator(".map circle").count(), 2);
   const download = p.waitForEvent("download");
-  await button("Salva PDF completo").tap();
+  await button("Salva PDF").tap();
   await (await download).saveAs("/tmp/padel-test.pdf");
   await button("Chiudi").tap();
   await button("Annulla").tap();
@@ -45,6 +45,92 @@ try {
   await p.screenshot({ path: "/tmp/padel-phone.png" });
   await button("Impostazioni").tap();
   await p.screenshot({ path: "/tmp/padel-settings.png" });
+  await p.setViewportSize({ width: 1180, height: 820 });
+  await button("Campo").last().tap();
+  await p.getByLabel("Orientamento").selectOption("1");
+  await button("Partita").tap();
+  await p.getByLabel("Lati da registrare").selectOption("0");
+  await button("Chiudi").tap();
+  await p.reload();
+  const court = button("Campo");
+  const box = await court.boundingBox();
+  assert.ok(box.width > box.height);
+  const touch = async (x, y) =>
+    court.tap({ position: { x: box.width * x, y: box.height * y } });
+  await touch(0.2, 0.25);
+  assert.equal(await p.locator("dialog[open]").count(), 0);
+  await touch(0.8, 0.25);
+  assert.equal(await p.locator("h2").innerText(), "Marco");
+  await button("Giallo").tap();
+  await button("Cambio campo").tap();
+  await p.locator("output").waitFor({ state: "hidden" });
+  await p.screenshot({ path: "anteprime/iPad-orizzontale.png" });
+  await touch(0.8, 0.75);
+  assert.equal(await p.locator("dialog[open]").count(), 0);
+  await touch(0.2, 0.75);
+  assert.equal(await p.locator("h2").innerText(), "Modifica · Marco");
+  await button("Chiudi").tap();
+  await button("Impostazioni").tap();
+  await button("Partita").tap();
+  await p.getByLabel("Lati da registrare").selectOption("1");
+  await button("Chiudi").tap();
+  await touch(0.8, 0.25);
+  assert.equal(await p.locator("h2").innerText(), "Giocatore 4");
+  await button("Verde").tap();
+  await touch(0.8, 0.25);
+  await button("Rosso").tap();
+  assert.equal(await p.locator(".markers circle").count(), 1);
+  await touch(0.8, 0.25);
+  await button("Annulla evento").tap();
+  assert.equal(await p.locator(".markers circle").count(), 0);
+  await button("Annulla").tap();
+  assert.equal(await p.locator(".markers circle").count(), 1);
+  for (const x of [0.55, 0.63, 0.74, 0.92]) {
+    await touch(x, 0.62);
+    await button("Verde").tap();
+  }
+  await button("Impostazioni").tap();
+  await button("Pallini").tap();
+  await p.getByLabel("Mostra", { exact: false }).selectOption("3");
+  await p.getByLabel("Ultimi eventi").fill("2");
+  await button("Chiudi").tap();
+  assert.equal(await p.locator(".markers circle").count(), 2);
+  await button("Focus").tap();
+  assert.equal(await p.locator(".markers circle").count(), 3);
+  await p.locator("output").waitFor({ state: "hidden" });
+  await p.screenshot({ path: "anteprime/Focus.png" });
+  await button("Esci da Focus").tap();
+  assert.equal(await p.locator(".markers circle").count(), 2);
+  await button("Impostazioni").tap();
+  await p.getByLabel("Mostra").selectOption("4");
+  await button("Chiudi").tap();
+  assert.equal(await p.locator(".markers circle").count(), 0);
+  await button("Report").tap();
+  assert.equal(await p.locator(".map circle").count(), 8);
+  for (const el of await p
+    .locator("fieldset input:checked")
+    .all()
+    .then((a) => a.reverse()))
+    await el.uncheck();
+  await p.getByLabel("Cronologia degli eventi").check();
+  const dl = p.waitForEvent("download");
+  await button("Salva PDF").tap();
+  await (await dl).saveAs("/tmp/pc08-selected.pdf");
+  await button("Chiudi").tap();
+  await button("Impostazioni").tap();
+  await button("Analisi IA").tap();
+  await p.getByLabel("Chiave API OpenAI").fill("sk-TEST_DUMMY_VALUE");
+  await button("Chiudi").tap();
+  await button("Report").tap();
+  await p.getByLabel("Suggerimenti tecnici").check();
+  const fallback = p.waitForEvent("download");
+  await button("Salva PDF con IA").tap();
+  await fallback;
+  assert.match(await p.locator("dialog [role=status]").innerText(), /locale/);
+  await p.reload();
+  await button("Impostazioni").tap();
+  await button("Analisi IA").tap();
+  assert.equal(await p.getByLabel("Chiave API OpenAI").inputValue(), "");
   console.log("OK");
 } finally {
   await browser.close();

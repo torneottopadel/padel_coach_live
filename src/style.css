@@ -664,3 +664,175 @@ header .release {
     font-size: 10px;
   }
 }
+.wrap.horizontal {
+  width: min(96cqw, calc(200cqh - 280px));
+  aspect-ratio: 2/1;
+}
+.horizontal .name {
+  width: min(37%, 210px);
+  right: auto;
+  left: 23%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  gap: 2px;
+}
+.horizontal .pos2,
+.horizontal .pos3 {
+  left: 77%;
+}
+.horizontal .pos1,
+.horizontal .pos3 {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+.horizontal .swap {
+  left: 50%;
+  top: calc(100% + 12px);
+  transform: translateX(-50%);
+}
+@container (height < 410px) {
+  .wrap.horizontal {
+    width: min(95cqw, calc(200cqh - 220px));
+  }
+  .horizontal .name input {
+    padding: 1px;
+    font-size: 14px;
+  }
+  .horizontal .swap {
+    top: calc(100% + 5px);
+  }
+}
+header .focusToggle {
+  width: auto;
+  margin-left: auto;
+  margin-right: 8px;
+  font-size: 14px;
+}
+.focus .mode,
+.focus footer button:last-child,
+.focus header .release {
+  display: none;
+}
+.focus footer {
+  margin-top: 12px;
+  max-width: 430px;
+}
+.focus .score {
+  margin-top: 3px;
+}
+.focus .name input {
+  border-color: transparent;
+}
+dialog.light {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(290px, 95vw);
+  max-height: 94dvh;
+}
+dialog.light::backdrop {
+  backdrop-filter: none;
+  background: #03162b22;
+}
+.light article {
+  padding: 10px 15px;
+}
+.light .lights {
+  margin: 10px 0;
+}
+.light .lights button {
+  width: min(23vw, 72px);
+}
+.light p {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.light h2 {
+  font-size: 17px;
+}
+.categories,
+fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  border: 0;
+  padding: 0;
+  margin: 10px 0 16px;
+}
+.categories {
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 4px;
+}
+.categories button {
+  font-size: 14px;
+  padding: 3px;
+}
+.categories [aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: 0 1px 5px #0001;
+}
+.settings small:last-child {
+  display: block;
+  margin-top: 12px;
+}
+input[type="number"],
+.api,
+textarea {
+  background: var(--bg);
+  border: none;
+  font: inherit;
+  color: inherit;
+  padding: 12px;
+  border-radius: 12px;
+  width: 100%;
+}
+input[type="number"] {
+  width: 90px;
+}
+textarea {
+  min-height: 90px;
+}
+fieldset label {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  min-height: 42px;
+}
+fieldset input,
+.row input[type="checkbox"] {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  margin-right: 7px;
+  accent-color: var(--accent);
+}
+legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.report .map {
+  height: 30dvh;
+}
+@media (max-width: 520px) {
+  fieldset {
+    grid-template-columns: 1fr;
+  }
+  .categories button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 700px) and (orientation: landscape) {
+  header .release {
+    display: none;
+  }
+  header .focusToggle {
+    font-size: 0;
+    gap: 0;
+  }
+  .focus footer {
+    margin: 0;
+  }
+}

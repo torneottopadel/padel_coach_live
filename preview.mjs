@@ -50,7 +50,7 @@ try {
   await button("Bandeja").tap();
   await button("Report").tap();
   const download = p.waitForEvent("download");
-  await button("Salva PDF completo").tap();
+  await button("Salva PDF").tap();
   await (await download).saveAs("anteprime/Report-esempio.pdf");
 } finally {
   await browser.close();

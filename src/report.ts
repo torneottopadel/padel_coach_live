@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import {
   colors,
+  reportPlayers,
   player,
   formats,
   rules,
@@ -10,7 +11,8 @@ import {
   type State,
   type Hit,
 } from "./model";
-export async function pdf(s: State) {
+export async function pdf(s: State, ai = "") {
+  const opt = s.report;
   // Normalize the 16-bit brand PNG before jsPDF decodes its color channels.
   const image = new Image();
   image.src = "/Logo-Light.png";
@@ -26,7 +28,7 @@ export async function pdf(s: State) {
   const logo = canvas.toDataURL("image/png");
   const doc = new jsPDF(),
     { sets, games, hits, over } = replay(s);
-  const ids = s.count === 4 ? [0, 1, 2, 3] : [0, 2];
+  const ids = reportPlayers(s, hits);
   const pages = over ? sets : [...sets, games];
   const stamp = new Date().toLocaleDateString("it-IT");
   let y = 0;
@@ -121,30 +123,40 @@ export async function pdf(s: State) {
   line(
     "Solo eventi annotati. Il saldo sottrae entrambi i tipi di errore ai vincenti. Le note gialle sono conteggiate come errori forzati.",
   );
-  head("Squadre e giocatori");
-  for (let t = 0; t < 2; t++) {
-    row(
-      teams[t],
-      hits.filter((h) => Math.floor(h.p / 2) === t),
-    );
-    for (const i of ids.filter((i) => Math.floor(i / 2) === t))
+  if (ids.length === 2) line("Squadra osservata: " + teams[s.observedTeam]);
+  if (opt.teams) {
+    head("Squadre e giocatori");
+    for (let t = 0; t < 2; t++) {
+      if (!ids.includes(t * 2)) continue;
       row(
-        player(s, i),
-        hits.filter((h) => h.p === i),
+        teams[t],
+        hits.filter((h) => Math.floor(h.p / 2) === t),
       );
+      for (const i of ids.filter((i) => Math.floor(i / 2) === t))
+        row(
+          player(s, i),
+          hits.filter((h) => h.p === i),
+        );
+    }
   }
-  head("Per set");
-  pages.forEach((_, i) =>
-    row(
-      "Set " + (i + 1),
-      hits.filter((h) => h.set === i),
-    ),
-  );
-  head("Zone");
-  groups(hits, (h) => zones[h.z]);
-  head("Colpi · inclusi servizio e risposta se annotati");
-  groups(hits, (h) => h.shot || "Non specificato");
-  if (s.actions.some((a) => a.type === "game")) {
+  if (opt.sets) {
+    head("Per set");
+    pages.forEach((_, i) =>
+      row(
+        "Set " + (i + 1),
+        hits.filter((h) => h.set === i),
+      ),
+    );
+  }
+  if (opt.zones) {
+    head("Zone");
+    groups(hits, (h) => zones[h.z]);
+  }
+  if (opt.shots) {
+    head("Colpi · inclusi servizio e risposta se annotati");
+    groups(hits, (h) => h.shot || "Non specificato");
+  }
+  if (opt.score && s.actions.some((a) => a.type === "game")) {
     page("Andamento manuale · Home - Away");
     let set = 1,
       g = [0, 0],
@@ -186,57 +198,101 @@ export async function pdf(s: State) {
     }
     flush();
   }
+  if (opt.notes && s.notes.trim()) {
+    line("Note dell’allenatore", true);
+    line(s.notes);
+  }
+  if (opt.history && hits.length) {
+    page("Cronologia degli eventi");
+    hits.forEach((h, i) =>
+      line(
+        i +
+          1 +
+          ". Set " +
+          (h.set + 1) +
+          (s.fmt < 4 ? " · Game " + (h.game + 1) : "") +
+          " · " +
+          player(s, h.p) +
+          " · " +
+          zones[h.z] +
+          " · " +
+          ["Vincente", "Forzato", "Non forzato"][h.c] +
+          " · " +
+          (h.shot || "Colpo non indicato"),
+      ),
+    );
+  }
+  if (opt.advice && ai) {
+    page("Analisi IA · OpenAI");
+    for (const i of ids) line("Giocatore " + (i + 1) + " · " + player(s, i));
+    line(ai.replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff\n]/g, " "));
+  }
   for (const i of ids) {
     const a = hits.filter((h) => h.p === i);
     if (!a.length) continue;
+    const tips = opt.advice && !ai && a.some((h) => h.c === 2);
+    if (!opt.individual && !opt.maps && !tips) continue;
     page(teams[Math.floor(i / 2)] + "  /  " + player(s, i).slice(0, 32));
-    doc
-      .setFillColor("#136bb5")
-      .rect(14, 38, 55, 110, "F")
-      .setDrawColor("#ffffff");
-    for (const d of [30.5, 100, 169.5])
-      doc.line(14, 38 + d * 0.55, 69, 38 + d * 0.55);
-    doc.line(41.5, 55, 41.5, 131);
-    for (const h of a)
+    if (opt.maps) {
       doc
-        .setFillColor(colors[h.c])
-        .circle(14 + h.x * 5.5, 38 + h.y * 5.5, h.c === 2 ? 1.35 : 1, "FD");
-    text("Posizioni iniziali · Home in alto", 77, 45, 11, true);
-    ["Vincenti", "Errori forzati", "Errori non forzati"].forEach((n, j) => {
-      doc.setFillColor(colors[j]).circle(79, 57 + j * 9, 2, "F");
-      text(n + "   " + a.filter((h) => h.c === j).length, 85, 58 + j * 9);
-    });
-    const errors = a.filter((h) => h.c === 2);
-    const key = (h: Hit) => zones[h.z] + (h.shot ? " · " + h.shot : "");
-    const worst = errors
-      .map(key)
-      .sort(
-        (a, b) =>
-          errors.filter((h) => key(h) === b).length -
-          errors.filter((h) => key(h) === a).length,
-      )[0];
-    if (worst) {
-      text("Priorità di lavoro", 77, 92, 12, true, "#075ab4");
-      const message =
-        worst +
-        " (" +
-        errors.filter((h) => key(h) === worst).length +
-        " errori non forzati). " +
-        [
-          "Prova volée controllate con bersagli ampi prima di cercare la chiusura.",
-          "Allena lo split step e la scelta del momento per avanzare.",
-          "Lavora sulla profondità e sul recupero della posizione dopo il colpo.",
-        ][errors.find((h) => key(h) === worst)!.z];
-      doc.setFontSize(10).setFont("helvetica", "normal");
-      doc.text(doc.splitTextToSize(message, 110), 77, 101);
+        .setFillColor("#136bb5")
+        .rect(14, 38, 55, 110, "F")
+        .setDrawColor("#ffffff");
+      for (const d of [30.5, 100, 169.5])
+        doc.line(14, 38 + d * 0.55, 69, 38 + d * 0.55);
+      doc.line(41.5, 55, 41.5, 131);
+      for (const h of a)
+        doc
+          .setFillColor(colors[h.c])
+          .circle(14 + h.x * 5.5, 38 + h.y * 5.5, h.c === 2 ? 1.35 : 1, "FD");
+      text("Posizioni iniziali · Home in alto", 77, 45, 11, true);
+      ["Vincenti", "Errori forzati", "Errori non forzati"].forEach((n, j) => {
+        doc.setFillColor(colors[j]).circle(79, 57 + j * 9, 2, "F");
+        text(n + "   " + a.filter((h) => h.c === j).length, 85, 58 + j * 9);
+      });
+      y = 154;
     }
-    y = 154;
-    head("Zone");
-    groups(a, (h) => zones[h.z]);
-    head("Set");
-    groups(a, (h) => "Set " + (h.set + 1));
-    head("Colpi");
-    groups(a, (h) => h.shot || "Non specificato");
+    if (tips) {
+      const errors = a.filter((h) => h.c === 2);
+      const key = (h: Hit) => zones[h.z] + (h.shot ? " · " + h.shot : "");
+      const worst = errors
+        .map(key)
+        .sort(
+          (a, b) =>
+            errors.filter((h) => key(h) === b).length -
+            errors.filter((h) => key(h) === a).length,
+        )[0];
+      if (worst) {
+        line("Priorità di lavoro", true);
+        const message =
+          worst +
+          " (" +
+          errors.filter((h) => key(h) === worst).length +
+          " errori non forzati). " +
+          [
+            "Prova volée controllate con bersagli ampi prima di cercare la chiusura.",
+            "Allena lo split step e la scelta del momento per avanzare.",
+            "Lavora sulla profondità e sul recupero della posizione dopo il colpo.",
+          ][errors.find((h) => key(h) === worst)!.z];
+        line(message);
+      }
+    }
+    if (opt.individual) {
+      head("Riepilogo individuale");
+      row(player(s, i), a);
+      if (opt.zones) {
+        head("Zone");
+        groups(a, (h) => zones[h.z]);
+      }
+      if (opt.sets) {
+        head("Set");
+        groups(a, (h) => "Set " + (h.set + 1));
+      }
+      if (opt.shots) {
+        head("Colpi");
+        groups(a, (h) => h.shot || "Non specificato");
+      }
+    }
   }
   doc.save("Padel-Coach-Live-" + stamp.replaceAll("/", "-") + ".pdf");
 }

@@ -1,8 +1,11 @@
 import { version } from "../package.json";
-import React, { useState, useEffect, useRef } from "react";
+import { useDevice } from "./device";
+import { analyze } from "./analysis";
+import React, { useLayoutEffect, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
 import {
+  Scan,
   Settings,
   FileText,
   Undo2,
@@ -15,6 +18,7 @@ import {
   Download,
 } from "lucide-react";
 import {
+  sections,
   zones,
   formats,
   rules,
@@ -23,6 +27,7 @@ import {
   variants,
   initial,
   replay,
+  reportPlayers,
   player,
   type State,
   type Hit,
@@ -37,7 +42,7 @@ db.version(1).stores({ session: "id" });
 const root = createRoot(document.getElementById("root")!);
 db.table("session")
   .get(1)
-  .then((row) => root.render(<App start={row?.data || initial} />))
+  .then((row) => root.render(<App start={{ ...initial, ...row?.data }} />))
   .catch(() =>
     root.render(
       <p>
@@ -69,7 +74,26 @@ function App({ start }: { start: State }) {
     hold = useRef(0),
     held = useRef(false);
   const { games, score, sets, flipped, hits, over } = replay(s);
-  const ids = s.count === 4 ? [0, 1, 2, 3] : [0, 2];
+  const [focus, setFocus] = useState(false),
+    [editing, edit] = useState(-1),
+    [tab, setTab] = useState("Partita");
+  const [key, setKey] = useState(""),
+    [busy, setBusy] = useState(false),
+    [message, notify] = useState("");
+  const anchor = useRef({ x: 0, y: 0 });
+  const device = useDevice((s.awake || focus) && !over);
+  const count = focus ? 3 : [Infinity, 3, 5, s.lastN, 0][s.visibleMode];
+  const radius = [1.15, 1.65, 2.4][s.dotSize];
+  const markers = hits
+    .map((h, index) => ({ h, index }))
+    .filter(
+      ({ h }) =>
+        h.set === sets.length - Number(over) &&
+        (s.observedTeam < 0 || Math.floor(h.p / 2) === s.observedTeam),
+    );
+  const visible = count ? markers.slice(-count) : [];
+  const horizontal = s.orientation === 1;
+  const ids = reportPlayers(s, hits);
   const update = (patch: Partial<State>) =>
     set((old) => ({ ...old, ...patch }));
   useEffect(() => {
@@ -85,6 +109,35 @@ function App({ start }: { start: State }) {
     } else dlg.current?.close();
     return () => clearTimeout(hold.current);
   }, [modal]);
+  useLayoutEffect(() => {
+    const d = dlg.current;
+    if (!d) return;
+    if (modal !== "light") {
+      d.style.removeProperty("left");
+      d.style.removeProperty("top");
+      return;
+    }
+    const place = () => {
+      if (!d.open) return;
+      const { x, y } = anchor.current,
+        w = d.offsetWidth,
+        h = d.offsetHeight;
+      d.style.left =
+        Math.max(6, Math.min(innerWidth - w - 6, x - w / 2)) + "px";
+      d.style.top =
+        Math.max(
+          6,
+          Math.min(innerHeight - h - 6, y > h + 20 ? y - h - 14 : y + 14),
+        ) + "px";
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(d);
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [modal]);
   function toast(t: string) {
     tell(t);
     clearTimeout(timer.current);
@@ -95,18 +148,41 @@ function App({ start }: { start: State }) {
     open("");
   }
   function record(c: number, name = "") {
-    add({ type: "hit", hit: { ...pending!, c, shot: name } });
+    const hit = { ...pending!, c, shot: name };
+    add(
+      editing < 0
+        ? { type: "hit", hit }
+        : { type: "edit", index: editing, hit },
+    );
+    if (s.haptic) navigator.vibrate?.(22);
     toast(player(s, pending!.p) + " · " + (name || "Evento registrato"));
   }
   function tap(e: React.MouseEvent<HTMLButtonElement>) {
-    if (over) return;
     const b = e.currentTarget.getBoundingClientRect();
-    const x = (10 * (e.clientX - b.left)) / b.width,
-      y = (20 * (e.clientY - b.top)) / b.height,
+    const u = (e.clientX - b.left) / b.width,
+      v = (e.clientY - b.top) / b.height,
+      x = 10 * (horizontal ? 1 - v : u),
+      y = 20 * (horizontal ? u : v),
       d = Math.abs(10 - y);
-    const p =
-      (Number(y >= 10) ^ Number(flipped)) * 2 +
-      (s.count === 4 ? Number(x >= 5) ^ Number(flipped) : 0);
+    anchor.current = { x: e.clientX, y: e.clientY };
+    const px = flipped ? 10 - x : x,
+      py = flipped ? 20 - y : y;
+    const team = Number(y >= 10) ^ Number(flipped);
+    if (s.observedTeam >= 0 && team !== s.observedTeam) return;
+    const scale = (horizontal ? b.height : b.width) / 10;
+    const near = visible
+      .map((m) => ({ ...m, d: Math.hypot(m.h.x - px, m.h.y - py) * scale }))
+      .reverse()
+      .sort((a, b) => a.d - b.d)[0];
+    if (near && near.d <= Math.max(12, radius * scale * 0.13)) {
+      edit(near.index);
+      pick(near.h);
+      open("light");
+      return;
+    }
+    if (over) return;
+    edit(-1);
+    const p = team * 2 + (Number(x >= 5) ^ Number(flipped));
     pick({
       p,
       x: flipped ? 10 - x : x,
@@ -135,12 +211,12 @@ function App({ start }: { start: State }) {
     reset: "Nuova partita",
     report: "Report partita",
     shots: "Scegli il colpo",
-    light: pending ? player(s, pending.p) : "",
+    light: pending
+      ? (editing >= 0 ? "Modifica · " : "") + player(s, pending.p)
+      : "",
   };
   function label(i: number) {
-    const p = flipped ? 3 - i : i;
-    const id = s.count === 2 ? p - (p % 2) : p;
-    if (s.count === 2 && i % 2) return null;
+    const id = flipped ? 3 - i : i;
     return (
       <label className={"name pos" + i} key={i}>
         <small>
@@ -148,6 +224,7 @@ function App({ start }: { start: State }) {
           {teams[Math.floor(id / 2)]}
         </small>
         <input
+          readOnly={focus}
           maxLength={44}
           aria-label={"Nome " + (id + 1)}
           placeholder={player({ ...s, names: initial.names }, id)}
@@ -163,7 +240,14 @@ function App({ start }: { start: State }) {
   }
   function setting(
     text: string,
-    key: "fmt" | "rule" | "theme" | "terrain",
+    key:
+      | "fmt"
+      | "rule"
+      | "theme"
+      | "terrain"
+      | "orientation"
+      | "dotSize"
+      | "visibleMode",
     values: string[],
     disabled = false,
   ) {
@@ -181,13 +265,42 @@ function App({ start }: { start: State }) {
     );
   }
   return (
-    <main className={["auto", "day", "night"][s.theme] + " turf" + s.terrain}>
+    <main
+      className={
+        ["auto", "day", "night"][s.theme] +
+        " turf" +
+        s.terrain +
+        (focus ? " focus" : "")
+      }
+    >
       <header>
         <span className="brand" role="img" aria-label="Padel Coach Live" />
         <small className="release">{release}</small>
-        <button aria-label="Impostazioni" onClick={() => open("settings")}>
-          <Settings />
+        <button
+          className="focusToggle"
+          aria-pressed={focus}
+          aria-label={focus ? "Esci da Focus" : "Focus"}
+          onClick={() => {
+            setFocus(!focus);
+            if (
+              !focus &&
+              document.fullscreenEnabled &&
+              !document.fullscreenElement
+            )
+              document.documentElement.requestFullscreen().catch(() => {});
+            if (focus && document.fullscreenElement)
+              document.exitFullscreen().catch(() => {});
+          }}
+        >
+          <Scan size={19} />
+          {focus ? "Esci" : "Focus"}
         </button>
+        {!focus && (
+          <button aria-label="Impostazioni" onClick={() => open("settings")}>
+            <Settings />
+            {device.ready && <i className="dot t0" />}
+          </button>
+        )}
       </header>
       <section className="score">
         {[0, 1].map((t) => (
@@ -211,14 +324,12 @@ function App({ start }: { start: State }) {
         </div>
       </section>
       <div className="stage">
-        <div className="wrap">
-          <button
-            className="court"
-            disabled={over}
-            aria-label="Campo"
-            onClick={tap}
-          >
-            <svg viewBox="0 0 100 200" preserveAspectRatio="none">
+        <div className={horizontal ? "wrap horizontal" : "wrap"}>
+          <button className="court" aria-label="Campo" onClick={tap}>
+            <svg
+              viewBox={horizontal ? "0 0 200 100" : "0 0 100 200"}
+              preserveAspectRatio="none"
+            >
               <defs>
                 <filter id="grain">
                   <feTurbulence
@@ -241,62 +352,111 @@ function App({ start }: { start: State }) {
                   />
                 </pattern>
               </defs>
-              {[0, 1].map((side) => {
-                const limits = [0, s.defense, 10 - s.attack, 10];
-                return (
-                  <g key={side}>
-                    {[0, 1, 2].map((j) => {
-                      const h = (limits[j + 1] - limits[j]) * 10,
-                        y = side ? 200 - limits[j + 1] * 10 : limits[j] * 10;
-                      return (
-                        <g key={j}>
-                          <rect
-                            width="100"
-                            y={y}
-                            height={h}
-                            fill="white"
-                            opacity={j * 0.095}
-                          />
-                          <text x="50" y={y + h / 2 + 1} textAnchor="middle">
-                            {zones[2 - j].toUpperCase()}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </g>
-                );
-              })}
-              <rect
-                width="100"
-                height="200"
-                filter="url(#grain)"
-                opacity=".15"
-              />
-              <path
-                d="M0 30.5H100M0 169.5H100M50 28.5V98M50 102V171.5"
-                stroke="white"
-                strokeOpacity=".87"
-                strokeWidth=".65"
-              />
-              <rect y="99" height="3" width="100" fill="url(#mesh)" />
-              <path d="M0 99H100" stroke="white" strokeWidth="1" />
               <g
-                className="markers"
-                style={{ transform: flipped ? "rotate(180deg)" : "none" }}
+                transform={
+                  horizontal ? "translate(0 100) rotate(-90)" : undefined
+                }
               >
-                {hits
-                  .filter((h) => h.set === sets.length - Number(over))
-                  .map((h, i) => (
+                {[0, 1].map((side) => {
+                  const limits = [0, s.defense, 10 - s.attack, 10];
+                  return (
+                    <g key={side}>
+                      {[0, 1, 2].map((j) => {
+                        const h = (limits[j + 1] - limits[j]) * 10,
+                          y = side ? 200 - limits[j + 1] * 10 : limits[j] * 10;
+                        return (
+                          <g key={j}>
+                            <rect
+                              width="100"
+                              y={y}
+                              height={h}
+                              fill="white"
+                              opacity={j * 0.095}
+                            />
+                            <text
+                              transform={
+                                horizontal && h >= 25
+                                  ? `translate(7 0) rotate(90 50 ${y + h / 2})`
+                                  : undefined
+                              }
+                              x="50"
+                              y={y + h / 2 + 1}
+                              textAnchor="middle"
+                            >
+                              {zones[2 - j].toUpperCase()}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </g>
+                  );
+                })}
+                <rect
+                  width="100"
+                  height="200"
+                  filter="url(#grain)"
+                  opacity=".15"
+                />
+                <path
+                  d="M0 30.5H100M0 169.5H100M50 28.5V98M50 102V171.5"
+                  stroke="white"
+                  strokeOpacity=".87"
+                  strokeWidth=".65"
+                />
+                <rect y="98.25" height="3.5" width="100" fill="url(#mesh)" />
+                <path d="M0 98.25H100" stroke="white" strokeWidth="1" />
+                {s.observedTeam >= 0 && (
+                  <g
+                    transform={`translate(0 ${s.observedTeam === Number(flipped) ? 100 : 0})`}
+                  >
+                    <rect
+                      width="100"
+                      height="100"
+                      fill="#081e39"
+                      opacity=".52"
+                    />
+                    <g transform={horizontal ? "rotate(90 50 50)" : undefined}>
+                      <rect
+                        x="21"
+                        y="46"
+                        width="58"
+                        height="8"
+                        rx="4"
+                        fill="#10243c"
+                      />
+                      <text
+                        x="50"
+                        y="51"
+                        textAnchor="middle"
+                        style={{
+                          fill: "white",
+                          opacity: 1,
+                          stroke: "none",
+                          letterSpacing: ".2px",
+                          fontSize: "3px",
+                        }}
+                      >
+                        Non in osservazione
+                      </text>
+                    </g>
+                  </g>
+                )}
+                <g
+                  className="markers"
+                  style={{ transform: flipped ? "rotate(180deg)" : "none" }}
+                >
+                  {visible.map(({ h, index: i }) => (
                     <circle
                       key={i}
                       cx={h.x * 10}
                       cy={h.y * 10}
-                      r={h.c === 2 ? 2 : 1.55}
+                      r={radius * (h.c === 2 ? 1.25 : 1)}
                       stroke="white"
                       strokeWidth=".38"
                       fill={colors[h.c]}
                     />
                   ))}
+                </g>
               </g>
             </svg>
           </button>
@@ -353,6 +513,7 @@ function App({ start }: { start: State }) {
             subset(-1);
             outcome(-1);
             choose("");
+            notify("");
             open("report");
           }}
         >
@@ -367,22 +528,66 @@ function App({ start }: { start: State }) {
       )}
       <dialog
         ref={dlg}
-        onCancel={() => open("")}
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+          else open("");
+        }}
         onClick={(e) => {
-          if (e.target === dlg.current) open("");
+          if (!busy && e.target === dlg.current) open("");
         }}
         className={modal}
       >
         <article>
           <div className="top">
             <h2>{title[modal]}</h2>
-            <button aria-label="Chiudi" onClick={() => open("")}>
+            <button
+              disabled={busy}
+              aria-label="Chiudi"
+              onClick={() => open("")}
+            >
               <X />
             </button>
           </div>
           {modal === "light" && pending && (
             <>
               <small>{zones[pending.z]}</small>
+              {editing >= 0 && (
+                <>
+                  <button className="row" onClick={() => open("shots")}>
+                    <i
+                      className="dot"
+                      style={{ background: colors[pending.c] }}
+                    />
+                    {pending.shot || "Scegli colpo"}
+                    <ChevronDown size={16} />
+                  </button>
+                  <button
+                    className="row danger"
+                    onClick={() => {
+                      add({ type: "remove", index: editing });
+                      toast("Evento annullato");
+                    }}
+                  >
+                    <Undo2 />
+                    Annulla evento
+                  </button>
+                  {!over && (
+                    <button
+                      className="row"
+                      onClick={() => {
+                        edit(-1);
+                        pick({
+                          ...pending,
+                          shot: "",
+                          game: games[0] + games[1],
+                        });
+                      }}
+                    >
+                      Nuovo evento qui <Plus />
+                    </button>
+                  )}
+                </>
+              )}
               <div className="lights">
                 {colors.map((color, c) => (
                   <button
@@ -405,13 +610,16 @@ function App({ start }: { start: State }) {
                     onPointerLeave={() => clearTimeout(hold.current)}
                     onContextMenu={(e) => e.preventDefault()}
                     onClick={() => {
-                      if (!held.current) record(c);
+                      if (!held.current)
+                        record(c, editing >= 0 ? pending.shot : "");
                     }}
                   />
                 ))}
               </div>
               <p>
-                Tocca per registrare.
+                {editing >= 0
+                  ? "Tocca per cambiare colore."
+                  : "Tocca per registrare."}
                 {available.length > 0 &&
                   " Tieni premuto per scegliere il colpo."}
               </p>
@@ -488,7 +696,7 @@ function App({ start }: { start: State }) {
               <button
                 className="row"
                 onClick={() => {
-                  update({ actions: [] });
+                  update({ notes: "", actions: [] });
                   open("");
                 }}
               >
@@ -497,7 +705,7 @@ function App({ start }: { start: State }) {
               <button
                 className="row danger"
                 onClick={() => {
-                  update({ actions: [], names: initial.names });
+                  update({ notes: "", actions: [], names: initial.names });
                   open("");
                 }}
               >
@@ -507,129 +715,283 @@ function App({ start }: { start: State }) {
           )}
           {modal === "settings" && (
             <>
-              <h3>Partita</h3>
-              <label className="row">
-                Giocatori
-                <select
-                  disabled={!!s.actions.length}
-                  value={s.count}
-                  onChange={(e) => update({ count: +e.target.value })}
-                >
-                  <option value="4">4 · Doppio</option>
-                  <option value="2">2 · Singolare</option>
-                </select>
-              </label>
-              {setting("Formato", "fmt", formats, !!s.actions.length)}
-              {!short &&
-                setting("Spareggio", "rule", rules, !!s.actions.length)}
-              {!!s.actions.length && (
-                <p>
-                  Per cambiare formato o numero di giocatori inizia una nuova
-                  partita.
-                </p>
-              )}
-              <button className="row danger" onClick={() => open("reset")}>
-                Nuova partita <Plus />
-              </button>
-              <h3>Campo</h3>
-              {setting("Aspetto", "theme", ["Sistema", "Chiaro", "Scuro"])}
-              {setting("Terreno", "terrain", terrains)}
-              {(["attack", "defense"] as const).map((k, i) => (
-                <label className="row" key={k}>
-                  {zones[i * 2]}
-                  <input
-                    type="range"
-                    min="1"
-                    step=".5"
-                    max={9 - s[i ? "attack" : "defense"]}
-                    value={s[k]}
-                    onChange={(e) => update({ [k]: +e.target.value })}
-                  />
-                  {s[k]} m
-                </label>
-              ))}
-              <div className="row">
-                Transizione <b>{10 - s.attack - s.defense} m</b>
-              </div>
-              <h3>Colpi per zona</h3>
-              <p>
-                Le scelte valgono per entrambe le squadre. Deseleziona una
-                colonna per usare solo il semaforo.
-              </p>
-              <div className="config">
-                <b>Colpo</b>
-                {zones.map((z) => (
-                  <small key={z}>{z}</small>
+              <nav className="categories">
+                {[
+                  "Partita",
+                  "Campo",
+                  "Pallini",
+                  "Colpi",
+                  "Dispositivo",
+                  "Analisi IA",
+                ].map((n) => (
+                  <button
+                    key={n}
+                    aria-pressed={tab === n}
+                    onClick={() => setTab(n)}
+                  >
+                    {n}
+                  </button>
                 ))}
-                <span />
-                {s.shots.map(({ n, on }, i) => (
-                  <React.Fragment key={n}>
-                    <span>{n}</span>
-                    {on.map((v, j) => (
-                      <input
-                        key={j}
-                        type="checkbox"
-                        aria-label={n + " " + zones[j]}
-                        checked={v}
-                        onChange={() =>
-                          update({
-                            shots: s.shots.map((a, l) =>
-                              l === i
-                                ? {
-                                    n,
-                                    on: on.map((b, m) => (m === j ? !b : b)),
-                                  }
-                                : a,
-                            ),
-                          })
-                        }
-                      />
-                    ))}
-                    <button
-                      aria-label={"Rimuovi " + n}
-                      onClick={() =>
-                        update({ shots: s.shots.filter((a) => a.n !== n) })
+              </nav>
+              {tab === "Partita" && (
+                <>
+                  <label className="row">
+                    Lati da registrare
+                    <select
+                      value={s.observedTeam}
+                      onChange={(e) =>
+                        update({ observedTeam: Number(e.target.value) })
                       }
                     >
-                      <Trash2 size={17} />
+                      <option value="-1">Entrambi i lati</option>
+                      <option value="0">Solo Home</option>
+                      <option value="1">Solo Away</option>
+                    </select>
+                  </label>
+                  <p>
+                    Al cambio campo la registrazione segue la squadra scelta. Il
+                    punteggio resta manuale per entrambe.
+                  </p>
+                  {setting("Formato", "fmt", formats, !!s.actions.length)}
+                  {!short &&
+                    setting("Spareggio", "rule", rules, !!s.actions.length)}
+                  {!!s.actions.length && (
+                    <p>Per cambiare formato inizia una nuova partita.</p>
+                  )}
+                  <button className="row danger" onClick={() => open("reset")}>
+                    Nuova partita <Plus />
+                  </button>
+                </>
+              )}
+              {tab === "Campo" && (
+                <>
+                  {setting("Orientamento", "orientation", [
+                    "Verticale",
+                    "Orizzontale",
+                  ])}
+                  {setting("Aspetto", "theme", ["Sistema", "Chiaro", "Scuro"])}
+                  {setting("Terreno", "terrain", terrains)}
+                  {(["attack", "defense"] as const).map((k, i) => (
+                    <label className="row" key={k}>
+                      {zones[i * 2]}
+                      <input
+                        type="range"
+                        min="1"
+                        step=".5"
+                        max={9 - s[i ? "attack" : "defense"]}
+                        value={s[k]}
+                        onChange={(e) => update({ [k]: +e.target.value })}
+                      />
+                      {s[k]} m
+                    </label>
+                  ))}
+                  <div className="row">
+                    Transizione <b>{10 - s.attack - s.defense} m</b>
+                  </div>
+                </>
+              )}
+              {tab === "Pallini" && (
+                <>
+                  {setting("Mostra", "visibleMode", [
+                    "Tutti nel set",
+                    "Ultimi 3",
+                    "Ultimi 5",
+                    "Personalizza",
+                    "Nascondi pallini",
+                  ])}
+                  {s.visibleMode === 3 && (
+                    <label className="row">
+                      Ultimi eventi
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        defaultValue={s.lastN}
+                        onChange={(e) => {
+                          const n = e.target.valueAsNumber;
+                          if (Number.isSafeInteger(n) && n > 0)
+                            update({ lastN: n });
+                        }}
+                        onBlur={(e) => (e.target.value = String(s.lastN))}
+                      />
+                    </label>
+                  )}
+                  {setting("Dimensione", "dotSize", [
+                    "Piccola",
+                    "Media",
+                    "Grande",
+                  ])}
+                  <p>
+                    Tocca un pallino per correggerlo o annullarlo. Focus mostra
+                    gli ultimi tre del set. Il report conserva tutti gli eventi.
+                  </p>
+                </>
+              )}
+              {tab === "Colpi" && (
+                <>
+                  <h3>Colpi per zona</h3>
+                  <p>
+                    Le scelte valgono per entrambe le squadre. Deseleziona una
+                    colonna per usare solo il semaforo.
+                  </p>
+                  <div className="config">
+                    <b>Colpo</b>
+                    {zones.map((z) => (
+                      <small key={z}>{z}</small>
+                    ))}
+                    <span />
+                    {s.shots.map(({ n, on }, i) => (
+                      <React.Fragment key={n}>
+                        <span>{n}</span>
+                        {on.map((v, j) => (
+                          <input
+                            key={j}
+                            type="checkbox"
+                            aria-label={n + " " + zones[j]}
+                            checked={v}
+                            onChange={() =>
+                              update({
+                                shots: s.shots.map((a, l) =>
+                                  l === i
+                                    ? {
+                                        n,
+                                        on: on.map((b, m) =>
+                                          m === j ? !b : b,
+                                        ),
+                                      }
+                                    : a,
+                                ),
+                              })
+                            }
+                          />
+                        ))}
+                        <button
+                          aria-label={"Rimuovi " + n}
+                          onClick={() =>
+                            update({ shots: s.shots.filter((a) => a.n !== n) })
+                          }
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const n = custom.trim();
+                      if (
+                        n &&
+                        !s.shots.some(
+                          (a) => a.n.toLowerCase() === n.toLowerCase(),
+                        )
+                      ) {
+                        update({
+                          shots: [...s.shots, { n, on: [true, true, true] }],
+                        });
+                        write("");
+                      }
+                    }}
+                  >
+                    <input
+                      maxLength={30}
+                      placeholder="Nuovo colpo"
+                      value={custom}
+                      onChange={(e) => write(e.target.value)}
+                    />
+                    <button>
+                      <Plus />
+                      Aggiungi
                     </button>
-                  </React.Fragment>
-                ))}
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const n = custom.trim();
-                  if (
-                    n &&
-                    !s.shots.some((a) => a.n.toLowerCase() === n.toLowerCase())
-                  ) {
-                    update({
-                      shots: [...s.shots, { n, on: [true, true, true] }],
-                    });
-                    write("");
-                  }
-                }}
-              >
-                <input
-                  maxLength={30}
-                  placeholder="Nuovo colpo"
-                  value={custom}
-                  onChange={(e) => write(e.target.value)}
-                />
-                <button>
-                  <Plus />
-                  Aggiungi
-                </button>
-              </form>
-              <button
-                className="row"
-                onClick={() => update({ shots: initial.shots })}
-              >
-                Ripristina catalogo originale
-              </button>
-              <h3>Analisi IA · futura</h3>
-              <p>Integrazione API non attiva. Nessuna chiave richiesta.</p>
+                  </form>
+                  <button
+                    className="row"
+                    onClick={() => update({ shots: initial.shots })}
+                  >
+                    Ripristina catalogo originale
+                  </button>
+                </>
+              )}
+              {tab === "Dispositivo" && (
+                <>
+                  <label className="row">
+                    Schermo sempre acceso
+                    <input
+                      type="checkbox"
+                      checked={s.awake}
+                      onChange={() => update({ awake: !s.awake })}
+                    />
+                  </label>
+                  <p>
+                    {device.wake
+                      ? "Schermo attivo"
+                      : over
+                        ? "Partita terminata"
+                        : s.awake
+                          ? "Blocco automatico ancora possibile su questo dispositivo."
+                          : "In Focus lo schermo resta attivo se supportato."}
+                  </p>
+                  <label className="row">
+                    Feedback aptico
+                    <input
+                      type="checkbox"
+                      disabled={!navigator.vibrate}
+                      checked={s.haptic && !!navigator.vibrate}
+                      onChange={() => update({ haptic: !s.haptic })}
+                    />
+                  </label>
+                  {!navigator.vibrate && (
+                    <p>Vibrazione non disponibile in questo browser.</p>
+                  )}
+                  <button
+                    className="row"
+                    disabled={error && device.ready}
+                    onClick={() =>
+                      device.ready ? device.apply() : device.check()
+                    }
+                  >
+                    {device.ready
+                      ? "Aggiorna e riapri"
+                      : "Verifica aggiornamenti"}
+                    <RefreshCw size={17} />
+                  </button>
+                  <p>
+                    {device.ready
+                      ? "Nuova versione pronta. Aggiorna durante una pausa."
+                      : device.status}
+                  </p>
+                  <p>
+                    Su iPad, in Safari scegli Condividi e Aggiungi alla
+                    schermata Home per aprire l’app a tutto schermo.
+                  </p>
+                </>
+              )}
+              {tab === "Analisi IA" && (
+                <>
+                  <h3>OpenAI · facoltativa</h3>
+                  <input
+                    className="api"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Incolla la chiave API OpenAI"
+                    aria-label="Chiave API OpenAI"
+                    value={key}
+                    onChange={(e) => setKey(e.target.value.trim())}
+                  />
+                  {key && (
+                    <button className="row danger" onClick={() => setKey("")}>
+                      Rimuovi chiave
+                    </button>
+                  )}
+                  <p>
+                    La chiave resta in memoria fino al ricaricamento. Esportando
+                    con IA, il server dell’app inoltra a OpenAI la chiave e i
+                    conteggi per numero giocatore, zona, colore e colpo. Nomi,
+                    note e testi personalizzati restano sul dispositivo.
+                    Possibili costi API.
+                  </p>
+                </>
+              )}
               <small>Padel Coach Live · {release}</small>
             </>
           )}
@@ -693,19 +1055,66 @@ function App({ start }: { start: State }) {
                 {selected.length} eventi · Campo iniziale, Home in alto. I
                 filtri agiscono solo sulla mappa.
               </p>
+              <fieldset disabled={busy}>
+                <legend>Contenuto PDF</legend>
+                {Object.entries(sections).map(([k, n]) => (
+                  <label key={k}>
+                    <input
+                      type="checkbox"
+                      checked={s.report[k as keyof State["report"]]}
+                      onChange={(e) =>
+                        update({
+                          report: { ...s.report, [k]: e.target.checked },
+                        })
+                      }
+                    />
+                    {n}
+                  </label>
+                ))}
+              </fieldset>
+              {s.report.notes && (
+                <textarea
+                  placeholder="Note dell’allenatore"
+                  value={s.notes}
+                  maxLength={2500}
+                  onChange={(e) => update({ notes: e.target.value })}
+                />
+              )}
+              {message && <p role="status">{message}</p>}
               <button
                 className="primary"
+                disabled={busy}
                 onClick={async () => {
+                  setBusy(true);
+                  notify("");
+                  let ai = "";
                   try {
-                    await (await import("./report")).pdf(s);
-                  } catch (err) {
-                    console.error(err);
-                    alert("Esportazione non riuscita. Riprova.");
+                    if (key && hits.length && s.report.advice) {
+                      try {
+                        ai = await analyze(hits, key);
+                      } catch (e) {
+                        notify(
+                          (e instanceof Error
+                            ? e.message
+                            : "IA non disponibile") +
+                            " · PDF generato con analisi locale.",
+                        );
+                      }
+                    }
+                    await (await import("./report")).pdf(s, ai);
+                  } catch {
+                    notify("Esportazione non riuscita. Riprova.");
+                  } finally {
+                    setBusy(false);
                   }
                 }}
               >
                 <Download />
-                Salva PDF completo
+                {busy
+                  ? "Preparazione…"
+                  : key && hits.length && s.report.advice
+                    ? "Salva PDF con IA"
+                    : "Salva PDF"}
               </button>
             </>
           )}
