@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a1c2a">
+<meta name="apple-mobile-web-app-title" content="Padel Coach">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2722%27 fill=%27%231c66c9%27/%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2722%27 fill=%27%23ffd60a%27/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Padel Coach</title>
+<style>
+:root{
+  --bg-0:#0a1c2a; --bg-1:#12395a; --bg-2:#0f5b6b;
+  --label:rgba(255,255,255,.96); --label-2:rgba(235,235,245,.62);
+  --glass:rgba(255,255,255,.13); --glass-2:rgba(255,255,255,.22); --stroke:rgba(255,255,255,.28);
+  --green:#30d158; --yellow:#ffd60a; --red:#ff453a; --blue:#0a84ff;
+  --led:#ffb23e; --led-off:rgba(255,178,62,.09);
+  --r-lg:28px; --r-md:20px; --r-sm:14px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{height:100dvh}
+body{font-family:var(--font);color:var(--label);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(60% 40% at 85% 8%,rgba(48,209,88,.2),transparent 70%),radial-gradient(70% 50% at 10% 95%,rgba(10,132,255,.35),transparent 70%),linear-gradient(160deg,var(--bg-1),var(--bg-0) 60%,var(--bg-2));
+  background-attachment:fixed;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  border:.5px solid var(--stroke);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 30px rgba(0,0,0,.28)}
+.app{height:100%;max-width:960px;margin:0 auto;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
+button{font:inherit;color:#fff;appearance:none;border:0;cursor:pointer;transition:transform .12s,filter .12s}
+button:active{transform:scale(.96);filter:brightness(.9)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{min-height:52px;padding:0 20px;border-radius:var(--r-md);font-weight:700;font-size:17px}
+.ghost{background:var(--glass-2);border:.5px solid var(--stroke)}
+.go{background:linear-gradient(180deg,#3be06a,#24b34a);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px rgba(48,209,88,.4)}
+.blue{background:linear-gradient(180deg,#2a95ff,#0a6fe0);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px rgba(10,132,255,.4)}
+/* header */
+.head{display:flex;align-items:center;gap:10px}
+.title{padding:10px 20px;border-radius:var(--r-md);font-size:21px;font-weight:700;letter-spacing:-.02em;margin-right:auto}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;font-size:15px;font-weight:600}
+/* board */
+.board{border-radius:var(--r-lg);padding:12px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.sets{display:flex;gap:8px}
+.setc{padding:6px 12px;border-radius:12px;background:rgba(0,0,0,.3);font-size:13px;color:var(--label-2);text-align:center;min-width:64px}
+.setc b{display:block;font-size:19px;color:#fff;font-variant-numeric:tabular-nums}
+.setc.live{outline:2px solid rgba(255,178,62,.7)}
+.lcd{display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:var(--r-md);background:rgba(0,0,0,.5)}
+.lcd svg{height:68px;width:auto;filter:drop-shadow(0 0 6px rgba(255,178,62,.6))}
+.lcd i{font-style:normal;color:var(--led);font-size:30px;text-shadow:0 0 8px var(--led)}
+.lcd small{position:absolute}
+.top .go{justify-self:end;min-width:150px}
+.mid{position:relative;display:grid;grid-template-columns:minmax(96px,1fr) auto minmax(96px,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:10px;min-height:0}
+.n0{grid-column:1;grid-row:1}.n1{grid-column:3;grid-row:1}.n2{grid-column:1;grid-row:2}.n3{grid-column:3;grid-row:2}
+.tag{justify-self:center;align-self:center;width:100%;max-width:170px;padding:8px 10px;border-radius:var(--r-md);display:flex;align-items:center;gap:8px}
+.tag.hide{display:none}
+.tag.hit{outline:2px solid #fff;background:var(--glass-2)}
+.tag u{width:10px;height:10px;border-radius:50%;flex:none}
+.tag.h u{background:#4aa0ff}.tag.a u{background:#ffc04d}
+input{font:inherit;font-size:16px;color:#fff;width:100%;min-width:0;min-height:40px;background:transparent;border:0;-webkit-user-select:text;user-select:text}
+input::placeholder{color:var(--label-2)}
+.court{min-height:0;grid-column:2;grid-row:1/3;position:relative;height:100%;aspect-ratio:1/2;max-width:100%}
+.court svg{width:100%;height:100%;border-radius:var(--r-md);box-shadow:0 18px 40px rgba(0,0,0,.45);touch-action:none}
+/* popover */
+.pop{max-width:calc(100% - 8px);position:absolute;z-index:5;padding:14px;border-radius:var(--r-lg);background:rgba(36,46,58,.8);width:260px}
+.pop .pn{font-size:15px;font-weight:700;text-align:center;margin-bottom:10px}
+.pop .pn span{color:var(--label-2);font-weight:500}
+.lights{display:flex;justify-content:space-between;gap:6px}
+.light{width:72px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;font-size:12px;color:var(--label-2)}
+.light i{width:60px;height:60px;border-radius:50%;box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 6px 16px rgba(0,0,0,.4)}
+.hint{font-size:12px;color:var(--label-2);text-align:center;margin-top:10px}
+.menu{width:320px;max-height:62%;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:var(--r-sm);background:rgba(255,255,255,.08)}
+.row>span{flex:1;font-size:15px;font-weight:600}.row small{display:block;font-weight:400;color:var(--label-2);font-size:12px}
+.opt{min-height:40px;padding:0 12px;border-radius:12px;background:var(--glass-2);font-size:14px;font-weight:600}
+/* footer */
+.foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.stop{width:84px;height:84px;border-radius:50%;font-size:14px;line-height:1.1;font-weight:700;padding:0;
+  background:radial-gradient(circle at 35% 28%,#ff7a70,var(--red) 55%,#c4271d);border:5px solid rgba(255,255,255,.18);
+  box-shadow:0 0 0 2px rgba(0,0,0,.35),0 10px 24px rgba(255,69,58,.45),inset 0 2px 0 rgba(255,255,255,.4)}
+.foot .blue{justify-self:end;line-height:1.15;padding:8px 18px}
+.foot .ghost{justify-self:start}
+/* dialog */
+dialog{border:0;background:transparent;color:#fff;margin:auto;width:min(94vw,600px);max-height:90vh;padding:0}
+dialog::backdrop{background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet{padding:20px;border-radius:var(--r-lg);display:flex;flex-direction:column;gap:14px;background:rgba(40,50,62,.78);max-height:90vh;overflow:auto}
+.sheet h3{font-size:20px}.sheet h4{font-size:15px;color:var(--label-2);font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--glass);border:.5px solid var(--stroke);font-size:15px;font-weight:600}
+.seg button.on{background:var(--blue);border-color:transparent}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-size:13px;color:var(--label-2);font-weight:600;padding:4px}td{padding:2px 4px;border-top:.5px solid var(--stroke)}
+td:not(:first-child),th:not(:first-child){text-align:center;width:72px}
+td input[type=checkbox]{width:28px;height:28px;min-height:0;accent-color:var(--blue)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toast{position:fixed;left:50%;bottom:max(110px,env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;padding:12px 18px;border-radius:999px;font-size:15px;pointer-events:none;transition:.25s;z-index:20}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+body{background:radial-gradient(55% 38% at 88% 6%,rgba(48,209,88,.22),transparent 70%),radial-gradient(60% 45% at 6% 92%,rgba(10,132,255,.38),transparent 70%),radial-gradient(50% 35% at 50% 50%,rgba(94,92,230,.14),transparent 75%),linear-gradient(165deg,#14416b,#0a1c2a 58%,#0e5565);background-attachment:fixed}
+.glass{background-image:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.07),0 14px 34px rgba(0,0,0,.32)}
+.title{display:flex;align-items:center;gap:10px}
+.lcd{background:linear-gradient(#04080d,#0d151d);box-shadow:inset 0 2px 8px rgba(0,0,0,.85),inset 0 0 0 1px rgba(255,255,255,.12),0 8px 20px rgba(0,0,0,.35)}
+.ld{display:flex;flex-direction:column;align-items:center;gap:2px}.lcd .ld small{position:static;font-size:11px;color:var(--label-2);font-weight:600}
+.tag u{width:30px;height:30px;display:grid;place-items:center;text-decoration:none;font-size:14px;font-weight:700;color:#06121d}
+.tag.h u{background:linear-gradient(#7fbcff,#3d8df0)}.tag.a u{background:linear-gradient(#ffd37a,#f0a020)}
+.court svg{box-shadow:0 22px 48px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.25)}
+.pop{animation:pin .16s ease-out}@keyframes pin{from{opacity:0;transform:scale(.94)}}
+@media (max-width:640px){
+ body{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+ .app{gap:8px}.title{font-size:17px;padding:8px 14px}#modeChip{display:none}
+ .board{padding:8px;gap:8px}
+ .top{grid-template-columns:1fr auto;gap:8px}
+ .lcd{grid-row:1;grid-column:1;justify-self:center;padding:4px 12px}.lcd svg{height:46px}
+ .top .go{grid-row:1;grid-column:2;min-width:96px;min-height:46px}
+ .sets{grid-row:2;grid-column:1/-1;justify-content:center}.setc{min-width:0;flex:1}
+ .mid{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+ .court{grid-column:1/3;grid-row:2;justify-self:center}
+ .n0{grid-row:1}.n1{grid-column:2;grid-row:1}.n2{grid-row:3}.n3{grid-column:2;grid-row:3}
+ .p2 .n0{grid-column:1/3}.p2 .n2{grid-column:1/3}
+ .tag{max-width:none}.tag input{min-height:36px;font-size:15px}
+ .btn{font-size:15px;padding:0 10px;min-height:48px}.stop{width:72px;height:72px;font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:32px;background:#0a1c2a;color:#fff;font:18px/1.5 -apple-system,Helvetica,sans-serif;text-align:center">Questa anteprima non esegue gli script.<br>Apri Padel Coach da un indirizzo web in Safari, oppure apri il file con Safari dal Mac.</div></noscript>
+<main class="app">
+  <header class="head">
+    <h1 class="title glass"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#d7f046"/><path d="M3 6c6 3 6 9 0 12M21 6c-6 3-6 9 0 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>Padel Coach</h1>
+    <button class="chip glass" id="modeChip"></button>
+    <button class="chip glass" id="btnSetup" aria-label="Impostazioni partita">Impostazioni</button>
+  </header>
+
+  <section class="board glass">
+    <div class="top">
+      <div class="sets" id="sets" aria-label="Risultati dei set"></div>
+      <div class="lcd" aria-live="polite"><div class="ld"><div id="dH"></div><small>Home</small></div><i>:</i><div class="ld"><div id="dA"></div><small>Away</small></div></div>
+      <button class="btn go" id="btnGame">Game</button>
+    </div>
+    <div class="mid" id="mid">
+  <div class="tag glass h n0" id="t0"><u></u><input id="n0" placeholder="Home sinistra" autocapitalize="words" aria-label="Nome giocatore Home sinistra"></div>
+  <div class="tag glass a n2" id="t2"><u></u><input id="n2" placeholder="Away sinistra" autocapitalize="words" aria-label="Nome giocatore Away sinistra"></div>
+  <div class="court">
+        <svg id="svg" viewBox="0 0 100 200" role="img" aria-label="Campo da padel: tocca la posizione del giocatore">
+          <defs>
+            <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a7be4"/><stop offset=".5" stop-color="#1e69cc"/><stop offset="1" stop-color="#1757ad"/></linearGradient>
+            <pattern id="turf" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1.5" fill="rgba(255,255,255,.035)"/></pattern>
+            <pattern id="mesh" width="1.4" height="1.4" patternUnits="userSpaceOnUse"><path d="M0 0H1.4M0 0V1.4" stroke="rgba(255,255,255,.6)" stroke-width=".18" fill="none"/></pattern>
+            <linearGradient id="nsh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+            <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient>
+          </defs>
+          <rect width="100" height="200" fill="#0d3a73"/>
+          <rect x="2" y="4" width="96" height="192" fill="url(#cg)"/>
+          <rect x="2" y="4" width="96" height="192" fill="url(#turf)"/>
+          <rect x="2" y="4" width="96" height="29.28" fill="rgba(0,0,0,.09)"/><rect x="2" y="61.6" width="96" height="38.4" fill="rgba(255,255,255,.06)"/><rect x="2" y="100" width="96" height="38.4" fill="rgba(255,255,255,.06)"/><rect x="2" y="166.72" width="96" height="29.28" fill="rgba(0,0,0,.09)"/>
+          <g fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round">
+            <rect x="2" y="4" width="96" height="192" stroke-width="1.5"/>
+            <line x1="2" y1="33.28" x2="98" y2="33.28"/><line x1="2" y1="166.72" x2="98" y2="166.72"/>
+            <line x1="50" y1="33.28" x2="50" y2="166.72"/>
+          </g>
+          <g stroke="rgba(255,255,255,.32)" stroke-width=".5" stroke-dasharray="2 2"><line x1="2" y1="61.6" x2="98" y2="61.6"/><line x1="2" y1="138.4" x2="98" y2="138.4"/></g>
+          <rect x=".7" y="1.7" width="98.6" height="196.6" rx="2.4" fill="none" stroke="rgba(215,238,255,.55)" stroke-width="1.2"/>
+          <g fill="rgba(255,255,255,.5)" font-weight="600" font-size="4.2">
+            <text x="6" y="21">Difesa</text><text x="6" y="49">Transizione</text><text x="6" y="83">Attacco</text>
+            <text x="6" y="120">Attacco</text><text x="6" y="154">Transizione</text><text x="6" y="182">Difesa</text></g>
+          <rect x="2" y="4" width="96" height="192" fill="url(#vig)" pointer-events="none"/>
+          <rect x="2" y="101.4" width="96" height="3.2" fill="url(#nsh)"/>
+          <rect x="2" y="98.7" width="96" height="2.7" fill="rgba(6,14,26,.62)"/>
+          <rect x="2" y="98.7" width="96" height="2.7" fill="url(#mesh)"/>
+          <rect x="2" y="98.3" width="96" height=".9" fill="#fff"/>
+          <rect x="2" y="101.3" width="96" height=".3" fill="rgba(255,255,255,.55)"/>
+          <rect x="49.3" y="98.7" width="1.4" height="2.7" fill="rgba(255,255,255,.92)"/>
+          <g fill="#e3e9f0" stroke="#17222f" stroke-width=".35"><rect x=".5" y="97.4" width="2.2" height="5.2" rx="1.1"/><rect x="97.3" y="97.4" width="2.2" height="5.2" rx="1.1"/></g>
+          <g id="marks"></g>
+        </svg>
+      </div>
+  <div class="tag glass h n1" id="t1"><u></u><input id="n1" placeholder="Home destra" autocapitalize="words" aria-label="Nome giocatore Home destra"></div>
+  <div class="tag glass a n3" id="t3"><u></u><input id="n3" placeholder="Away destra" autocapitalize="words" aria-label="Nome giocatore Away destra"></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <button class="btn ghost" id="btnUndo">Annulla ultimo</button>
+    <button class="stop" id="btnStop">Chiudi<br>set</button>
+    <button class="btn blue" id="btnAnalysis">Chiudi e compila<br>analisi</button>
+  </footer>
+</main>
+
+<dialog id="dlgSetup"><div class="sheet glass">
+  <h3>Impostazioni partita</h3>
+  <h4>Giocatori</h4><div class="seg" data-k="players"><button data-v="2">2 giocatori</button><button data-v="4">4 giocatori</button></div>
+  <h4>Formato</h4><div class="seg" data-k="fmt"><button data-v="bo3">Al meglio dei 3 set</button><button data-v="1s6">1 set a 6</button><button data-v="1s4">1 set a 4</button><button data-v="1s9">1 set a 9</button></div>
+  <h4>Parità</h4><div class="seg" data-k="dec"><button data-v="tb">Tie-break</button><button data-v="stb">Super tie-break</button><button data-v="none">Nessuno</button></div>
+  <h4>Colpi disponibili per zona</h4>
+  <table><thead><tr><th>Colpo</th><th>Attacco</th><th>Transiz.</th><th>Difesa</th></tr></thead><tbody id="cfg"></tbody></table>
+  <button class="btn ghost" id="btnReset">Nuova partita</button>
+  <button class="btn go" data-close>Inizia</button></div></dialog>
+
+<dialog id="dlgGame"><div class="sheet glass"><h3>Chi ha vinto il game?</h3>
+  <div class="two"><button class="btn blue" data-win="0">Home</button><button class="btn" style="background:#e0901a;color:#2b1800" data-win="1">Away</button></div>
+  <button class="btn ghost" data-close>Annulla</button></div></dialog>
+
+<dialog id="dlgSet"><div class="sheet glass"><h3>Chiudere il set?</h3><p id="setMsg" style="color:var(--label-2)"></p>
+  <div class="two"><button class="btn ghost" data-close>Annulla</button><button class="btn go" id="confirmSet">Chiudi set</button></div></div></dialog>
+
+<div class="toast glass" id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const D="Dritto", R="Rovescio";
+const SHOTS=[{n:"Servizio"},{n:"Risposta al servizio"},{n:"Dritto"},{n:"Rovescio"},
+ {n:"Pallonetto",a:"lob · globo",v:[D,R]},{n:"Volee",v:[D,R]},{n:"Smorzata",a:"chiquita",v:[D,R]},{n:"Stop volley",v:[D,R]},
+ {n:"Smash",v:["x3","x4","Dinamico"]},{n:"Vibora"},{n:"Bandeja"},{n:"Rullo"},{n:"Gancio"},
+ {n:"Uscita di parete",a:"bajada",v:[D,R]},{n:"Controparete",v:[D,R]},{n:"Altro",a:"tweener, ecc."}];
+const ZONES={att:"Attacco",tra:"Transizione",dif:"Difesa"};
+const COL={g:["var(--green)","Punto fatto"],y:["var(--yellow)","Punto subito"],r:["var(--red)","Errore forzato"]};
+const LABEL={bo3:"Al meglio dei 3 set",'1s6':"1 set a 6",'1s4':"1 set a 4",'1s9':"1 set a 9",tb:"Tie-break",stb:"Super tie-break",none:"senza tie-break"};
+const S={players:4,fmt:'bo3',dec:'tb',cfg:{att:new Set(SHOTS.map(s=>s.n)),tra:new Set(SHOTS.map(s=>s.n)),dif:new Set(SHOTS.map(s=>s.n))},
+  games:[0,0],sets:[],ev:[]};
+const maxSets=()=>S.fmt==='bo3'?3:1;
+
+/* display 7 segmenti */
+const SEG={a:"10,4 40,4 35,9 15,9",b:"42,6 42,43 37,38 37,11",c:"42,47 42,84 37,79 37,52",d:"10,86 40,86 35,81 15,81",e:"8,47 8,84 13,79 13,52",f:"8,6 8,43 13,38 13,11",g:"10,45 15,40 35,40 40,45 35,50 15,50"};
+const MAP=["abcdef","bc","abdeg","abcdg","bcfg","acdfg","acdefg","abc","abcdefg","abcdfg"];
+const digit=n=>`<svg viewBox="0 0 50 90" role="img" aria-label="${n}">${Object.entries(SEG).map(([k,p])=>`<polygon points="${p}" fill="${MAP[n].includes(k)?'var(--led)':'var(--led-off)'}"/>`).join("")}</svg>`;
+
+const pname=i=>$("#n"+i).value.trim()||["Home sinistra","Home destra","Away sinistra","Away destra"][i];
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),2200)};
+
+function render(){
+  $("#dH").innerHTML=digit(S.games[0]);$("#dA").innerHTML=digit(S.games[1]);
+  $("#sets").innerHTML=Array.from({length:maxSets()},(_,i)=>{const s=S.sets[i];
+    return `<div class="setc ${i===S.sets.length?'live':''}">Set ${i+1}<b>${s?s[0]+'–'+s[1]:'–'}</b></div>`}).join("");
+  $("#modeChip").textContent=`${LABEL[S.fmt]} · ${LABEL[S.dec]}`;
+  ["t1","t3"].forEach(id=>$("#"+id).classList.toggle("hide",S.players===2));$("#mid").classList.toggle("p2",S.players===2);ini();
+  $$("#n0,#n2").forEach((el,i)=>el.placeholder=S.players===2?["Home","Away"][i]:["Home sinistra","Away sinistra"][i]);
+  $("#marks").innerHTML=S.ev.filter(e=>e.set===S.sets.length).map(e=>`<g><circle cx="${e.x}" cy="${e.y}" r="5" fill="${COL[e.c][0]}" fill-opacity=".3"/><circle cx="${e.x}" cy="${e.y}" r="3" fill="${COL[e.c][0]}" stroke="#fff" stroke-width="1"/></g>`).join("");
+  $$("#cfg input").forEach(c=>c.checked=S.cfg[c.dataset.z].has(c.dataset.n));
+  save();
+  $$(".seg").forEach(g=>$$("button",g)&&[...g.children].forEach(b=>b.classList.toggle("on",String(S[g.dataset.k])===b.dataset.v)));
+}
+const KEY="padelcoach.v1";
+function save(){try{localStorage.setItem(KEY,JSON.stringify({players:S.players,fmt:S.fmt,dec:S.dec,games:S.games,sets:S.sets,ev:S.ev,cfg:Object.fromEntries(Object.entries(S.cfg).map(([k,v])=>[k,[...v]])),names:[0,1,2,3].map(i=>$("#n"+i).value)}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return false;Object.assign(S,{players:d.players,fmt:d.fmt,dec:d.dec,games:d.games,sets:d.sets,ev:d.ev});for(const k in d.cfg)S.cfg[k]=new Set(d.cfg[k]);d.names.forEach((v,i)=>$("#n"+i).value=v);return true}catch(e){return false}}
+function ini(){[0,1,2,3].forEach(i=>{$("#t"+i+" u").textContent=(($("#n"+i).value.trim()[0])||"HHAA"[i]).toUpperCase()})}
+$$("#mid input").forEach(i=>i.oninput=()=>{ini();save()});
+function bump(t){S.games[t]=Math.min(9,S.games[t]+1);render()}
+
+/* tocco sul campo -> zona, squadra, giocatore */
+let pend=null;
+$("#svg").addEventListener("pointerdown",e=>{
+  const r=$("#svg").getBoundingClientRect(), x=(e.clientX-r.left)/r.width*100, y=(e.clientY-r.top)/r.height*200;
+  if(Math.abs(y-100)<3)return;
+  const team=y<100?0:1, dm=Math.abs(y-100)/9.6, zone=dm<4?'att':dm<6.95?'tra':'dif';
+  const pi=S.players===2?team*2:team*2+(x<50?0:1);
+  pend={x:+x.toFixed(1),y:+y.toFixed(1),team,zone,pi,cx:e.clientX,cy:e.clientY};
+  $$(".tag").forEach(t=>t.classList.remove("hit"));$("#t"+pi).classList.add("hit");
+  lights();
+});
+function place(p,w){const m=$("#mid").getBoundingClientRect();
+  p.style.left=Math.max(4,Math.min(m.width-w-4,pend.cx-m.left-w/2))+"px";
+  p.style.top=Math.max(4,Math.min(m.height-p.offsetHeight-4,pend.cy-m.top-p.offsetHeight-24))+"px"}
+function openPop(html,cls,w){closePop();const p=document.createElement("div");p.className="pop glass "+cls;p.innerHTML=html;$("#mid").append(p);place(p,w);return p}
+function closePop(){$$(".pop").forEach(p=>p.remove());$$(".tag").forEach(t=>t.classList.remove("hit"))}
+function lights(){
+  const p=openPop(`<div class="pn">${pname(pend.pi)} <span>· ${ZONES[pend.zone]}</span></div><div class="lights">${Object.entries(COL).map(([k,[c,l]])=>`<button class="light" data-c="${k}"><i style="background:${c}"></i>${l}</button>`).join("")}</div><div class="hint">Tocca per il solo punto · tieni premuto per scegliere il colpo</div>`,"",260);
+  $$(".light",p).forEach(b=>{let t,held=false;
+    b.onpointerdown=()=>{held=false;t=setTimeout(()=>{held=true;menu(b.dataset.c)},350)};
+    b.onpointerleave=()=>{clearTimeout(t);b._down=false};
+    b.onpointerup=()=>{clearTimeout(t);if(!held&&b._down){b._down=false;commit(b.dataset.c,null)}};
+    b.addEventListener("pointerdown",()=>b._down=true);
+    b.onclick=e=>{if(e.detail===0)commit(b.dataset.c,null)};
+  });
+}
+function menu(c){
+  const list=SHOTS.filter(s=>S.cfg[pend.zone].has(s.n));
+  const p=openPop(`<div class="pn"><span style="color:${COL[c][0]}">●</span> ${COL[c][1]} · ${pname(pend.pi)}</div><div class="menu"><div class="row"><button class="opt" data-s="">Solo punto</button></div>${list.map(s=>`<div class="row"><span>${s.n}${s.a?`<small>${s.a}</small>`:''}</span>${s.v?s.v.map(v=>`<button class="opt" data-s="${s.n} ${v}">${v}</button>`).join(""):`<button class="opt" data-s="${s.n}">Scegli</button>`}</div>`).join("")}</div>`,"",320);
+  $$("[data-s]",p).forEach(b=>b.onclick=()=>commit(c,b.dataset.s||null));
+}
+function commit(c,shot){
+  S.ev.push({...pend,c,shot,set:S.sets.length});closePop();render();
+  toast(`${pname(pend.pi)}: ${COL[c][1]}${shot?" · "+shot:""}`);
+}
+document.addEventListener("pointerdown",e=>{if(!e.target.closest(".pop,#svg"))closePop()});
+
+/* impostazioni */
+$("#cfg").innerHTML=SHOTS.map(s=>`<tr><td>${s.n}</td>${Object.keys(ZONES).map(z=>`<td><input type="checkbox" data-z="${z}" data-n="${s.n}" checked aria-label="${s.n} in ${ZONES[z]}"></td>`).join("")}</tr>`).join("");
+$$("#cfg input").forEach(c=>c.onchange=()=>S.cfg[c.dataset.z][c.checked?"add":"delete"](c.dataset.n));
+$$(".seg button").forEach(b=>b.onclick=()=>{const k=b.parentElement.dataset.k;S[k]=k==="players"?+b.dataset.v:b.dataset.v;render()});
+$("#btnSetup").onclick=$("#modeChip").onclick=()=>$("#dlgSetup").showModal();
+$$("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+/* game, set, undo, analisi */
+$("#btnGame").onclick=()=>$("#dlgGame").showModal();
+$$("[data-win]").forEach(b=>b.onclick=()=>{bump(+b.dataset.win);$("#dlgGame").close()});
+$("#btnUndo").onclick=()=>{S.ev.length?(S.ev.pop(),render(),toast("Ultimo punto annullato")):toast("Niente da annullare")};
+$("#btnStop").onclick=()=>{if(S.sets.length>=maxSets())return toast("Set già tutti registrati");
+  $("#setMsg").textContent=`Risultato: Home ${S.games[0]} – Away ${S.games[1]}`;$("#dlgSet").showModal()};
+$("#confirmSet").onclick=()=>{S.sets.push([...S.games]);S.games=[0,0];$("#dlgSet").close();closePop();render()};
+$("#btnAnalysis").onclick=()=>toast("Analisi e PDF: arrivano con l'engine");
+
+$("#btnReset").onclick=e=>{const b=e.target;if(b.dataset.ok){S.games=[0,0];S.sets=[];S.ev=[];$$("#mid input").forEach(i=>i.value="");b.dataset.ok="";b.textContent="Nuova partita";render();toast("Nuova partita pronta")}else{b.dataset.ok="1";b.textContent="Tocca ancora: azzera punteggio, punti e nomi";setTimeout(()=>{b.dataset.ok="";b.textContent="Nuova partita"},3000)}};
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+const had=load();render();if(!had)$("#dlgSetup").showModal();
+</script>
+</body>
+</html>
