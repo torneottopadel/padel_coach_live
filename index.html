@@ -191,7 +191,7 @@ body{background:radial-gradient(55% 38% at 88% 6%,rgba(48,209,88,.22),transparen
 
 <dialog id="dlgSetup"><div class="sheet glass">
   <h3>Impostazioni partita</h3>
-  <h4>Giocatori</h4><div class="seg" data-k="players"><button data-v="2">2 giocatori</button><button data-v="4">4 giocatori</button></div>
+  <h4>Giocatori</h4><div class="seg" data-k="players"><button data-v="4">Doppio (4 giocatori)</button><button data-v="2">Singolo (2 giocatori)</button></div>
   <h4>Formato</h4><div class="seg" data-k="fmt"><button data-v="bo3">Al meglio dei 3 set</button><button data-v="1s6">1 set a 6</button><button data-v="1s4">1 set a 4</button><button data-v="1s9">1 set a 9</button></div>
   <h4>Parità</h4><div class="seg" data-k="dec"><button data-v="tb">Tie-break</button><button data-v="stb">Super tie-break</button><button data-v="none">Nessuno</button></div>
   <h4>Colpi disponibili per zona</h4>
@@ -246,7 +246,7 @@ function render(){
   save();
   $$(".seg").forEach(g=>$$("button",g)&&[...g.children].forEach(b=>b.classList.toggle("on",String(S[g.dataset.k])===b.dataset.v)));
 }
-const KEY="padelcoach.v1";
+const KEY="padelcoach.v2";
 function save(){try{localStorage.setItem(KEY,JSON.stringify({players:S.players,fmt:S.fmt,dec:S.dec,games:S.games,sets:S.sets,ev:S.ev,cfg:Object.fromEntries(Object.entries(S.cfg).map(([k,v])=>[k,[...v]])),names:[0,1,2,3].map(i=>$("#n"+i).value)}))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return false;Object.assign(S,{players:d.players,fmt:d.fmt,dec:d.dec,games:d.games,sets:d.sets,ev:d.ev});for(const k in d.cfg)S.cfg[k]=new Set(d.cfg[k]);d.names.forEach((v,i)=>$("#n"+i).value=v);return true}catch(e){return false}}
 function ini(){[0,1,2,3].forEach(i=>{$("#t"+i+" u").textContent=(($("#n"+i).value.trim()[0])||"HHAA"[i]).toUpperCase()})}
