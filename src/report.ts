@@ -11,9 +11,19 @@ import {
   type Hit,
 } from "./model";
 export async function pdf(s: State) {
-  const logo = new Uint8Array(
-    await (await fetch("/Logo-Light.png")).arrayBuffer(),
-  );
+  // Normalize the 16-bit brand PNG before jsPDF decodes its color channels.
+  const image = new Image();
+  image.src = "/Logo-Light.png";
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) throw new Error("Impossibile preparare il logo PDF");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0);
+  const logo = canvas.toDataURL("image/png");
   const doc = new jsPDF(),
     { sets, games, hits, over } = replay(s);
   const ids = s.count === 4 ? [0, 1, 2, 3] : [0, 2];
