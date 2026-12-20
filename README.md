@@ -1,21 +1,13 @@
-# Padel Coach – deploy su Vercel
+# Padel Coach Live
 
-Sito statico: nessuna build, nessuna dipendenza.
+Lavagna per osservazioni selettive a bordo campo. Il punteggio è manuale e indipendente dagli eventi. La sessione corrente resta in IndexedDB sul dispositivo. Esporta il PDF prima di iniziare una nuova partita.
 
-## Deploy da terminale
-```
-cd padel-coach-vercel
-npx vercel --prod
-```
-Alla prima esecuzione: login, poi risposte predefinite; se chiede il framework scegli "Other".
-Il flag `--prod` rende pubblico l'indirizzo `.vercel.app` (le anteprime possono richiedere il login).
+## Sviluppo
 
-## Deploy da GitHub
-Metti la cartella in un repository, poi su vercel.com: Add New → Project → importa il repository.
-Framework "Other", nessun comando di build, cartella di output vuota (root).
+Con Node.js 24 esegui `npm ci` e `npm run dev`.
 
-## Su iPad / iPhone
-Apri l'indirizzo in Safari → Condividi → "Aggiungi alla schermata Home": parte a schermo intero e funziona anche offline.
+## Build e verifica offline
 
-## Aggiornare
-Modifica `index.html` e rilancia `npx vercel --prod`. Il service worker scarica prima la versione nuova (network-first).
+Esegui `npm run build` e poi `npm run preview -- --host 127.0.0.1`. Con Chrome installato e l'anteprima sulla porta 4173, esegui `npm test` in un secondo terminale. Per generare le anteprime iPad usa `node preview.mjs`.
+
+Distribuisci la cartella dist su HTTPS. Apri l'app online la prima volta per consentire il caricamento della cache offline.
