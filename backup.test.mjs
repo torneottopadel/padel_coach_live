@@ -12,6 +12,7 @@ try {
   const btn = (name) => p.getByRole("button", { name, exact: true });
   await p.addInitScript(() => {
     Object.defineProperty(window, "showSaveFilePicker", { value: undefined });
+    Object.defineProperty(navigator, "canShare", { value: undefined });
   });
   await p.goto("http://127.0.0.1:4173/");
   await p.waitForFunction(() => navigator.serviceWorker.controller);
@@ -78,7 +79,25 @@ try {
   assert.equal(await p.locator(".markers circle").count(), 1);
   assert.equal(await p.locator(".team0 strong").innerText(), "1");
   await p.getByRole("timer").waitFor();
-  console.log("Backup offline e ripristino OK");
+  await btn("Pausa").tap();
+  const frozen = await p.getByRole("timer").innerText();
+  await btn("Stop").tap();
+  const stoppedFile = p.waitForEvent("download");
+  await btn("Sì, salva").tap();
+  const saved = await (await stoppedFile).path();
+  await btn("Riprendi attività").waitFor();
+  await btn("Impostazioni").tap();
+  await btn("File").tap();
+  await input.setInputFiles(saved);
+  await btn("Conferma ripristino").tap();
+  assert.ok((await btn("Riprendi attività").innerText()).includes(frozen));
+  await btn("Riprendi attività").tap();
+  await btn("Report").tap();
+  const reportFile = p.waitForEvent("download");
+  await btn("Sì, salva").tap();
+  await reportFile;
+  await btn("Salva PDF").waitFor();
+  console.log("Backup offline, stop e report OK");
 } finally {
   await browser.close();
 }

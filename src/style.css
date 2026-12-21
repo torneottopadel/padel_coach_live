@@ -995,3 +995,89 @@ header span.clock svg {
 .backup .row {
   padding-inline: 14px;
 }
+.timerBox {
+  display: flex;
+  align-items: center;
+  margin: auto;
+  gap: 8px;
+}
+.timerBox .clock {
+  margin: 0;
+  padding: 9px 14px;
+}
+.timerActions {
+  display: grid;
+  gap: 4px;
+}
+.timerActions button {
+  width: 36px;
+  min-height: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 9px;
+  color: var(--ink);
+}
+.timerActions button:last-child {
+  color: #e63c49;
+  background: #ff425118;
+}
+.timerActions button:active {
+  transform: scale(0.94);
+}
+.timerActions button[aria-label="Riprendi"] {
+  background: #44e6a3;
+  color: #052d25;
+}
+.stop,
+.beforeReport {
+  width: min(420px, 95vw);
+}
+.stopQuestion {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.stopChoices {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.stopChoices button {
+  flex: 1;
+  padding: 12px 8px;
+  font-size: 15px;
+}
+.stopChoices button:last-child {
+  background: var(--bg);
+}
+@media (max-height: 700px) and (orientation: landscape) {
+  .timerBox {
+    grid-column: 1/-1;
+    gap: 4px;
+  }
+  .timerBox .clock {
+    padding: 5px 8px;
+  }
+  .timerActions button {
+    min-height: 23px;
+    height: 23px;
+    width: 32px;
+  }
+  .score {
+    top: 114px;
+  }
+}
+@media (max-width: 420px) {
+  .timerBox .clock {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .timerBox {
+    gap: 5px;
+  }
+  header button.clock[aria-label="Riprendi attività"] {
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+}

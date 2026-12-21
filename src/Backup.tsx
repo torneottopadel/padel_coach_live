@@ -68,6 +68,9 @@ function readBackup(raw: string): Backup {
   let count = 0;
   for (const a of s.actions) {
     switch (a.type) {
+      case "pause":
+      case "resume":
+      case "stop":
       case "start":
         valid(int(a.at, b.saved));
         break;
@@ -119,6 +122,60 @@ type Picker = (options: {
     close(): Promise<void>;
   }>;
 }>;
+export async function saveActivity(state: State, share: boolean | "pick") {
+  const saved = Date.now();
+  const data = Object.fromEntries(
+    Object.keys(initial).map((k) => [k, state[k as keyof State]]),
+  );
+  const name =
+    "PadelCoach-" +
+    new Date(saved).toISOString().slice(0, 19).replaceAll(":", "-") +
+    ".json";
+  const file = new File(
+    [
+      JSON.stringify({
+        format: "padel-coach-live",
+        schema: 1,
+        saved,
+        data,
+      }),
+    ],
+    name,
+    { type: "application/json" },
+  );
+  const picker = (window as Window & { showSaveFilePicker?: Picker })
+    .showSaveFilePicker;
+  if (
+    share === true ||
+    (share === "pick" && !picker && navigator.canShare?.({ files: [file] }))
+  ) {
+    if (!navigator.canShare?.({ files: [file] }))
+      throw new Error("Condivisione non disponibile");
+    await navigator.share({ files: [file] });
+    return "Condivisione completata.";
+  } else if (picker) {
+    const handle = await picker.call(window, {
+      suggestedName: name,
+      types: [
+        {
+          description: "Partita Padel Coach Live",
+          accept: { "application/json": [".json"] },
+        },
+      ],
+    });
+    const writer = await handle.createWritable();
+    await writer.write(file);
+    await writer.close();
+    return "Partita salvata.";
+  } else {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    return "Download avviato.";
+  }
+}
 export function BackupPanel({
   state,
   restore,
@@ -135,56 +192,7 @@ export function BackupPanel({
     wait(true);
     tell("");
     try {
-      const saved = Date.now();
-      const data = Object.fromEntries(
-        Object.keys(initial).map((k) => [k, state[k as keyof State]]),
-      );
-      const name =
-        "PadelCoach-" +
-        new Date(saved).toISOString().slice(0, 19).replaceAll(":", "-") +
-        ".json";
-      const file = new File(
-        [
-          JSON.stringify({
-            format: "padel-coach-live",
-            schema: 1,
-            saved,
-            data,
-          }),
-        ],
-        name,
-        { type: "application/json" },
-      );
-      const picker = (window as Window & { showSaveFilePicker?: Picker })
-        .showSaveFilePicker;
-      if (share) {
-        if (!navigator.canShare?.({ files: [file] }))
-          return tell(
-            "Condivisione non disponibile. Usa Salva partita e sposta il file dalla cartella Download.",
-          );
-        await navigator.share({ files: [file] });
-      } else if (picker) {
-        const handle = await picker.call(window, {
-          suggestedName: name,
-          types: [
-            {
-              description: "Partita Padel Coach Live",
-              accept: { "application/json": [".json"] },
-            },
-          ],
-        });
-        const writer = await handle.createWritable();
-        await writer.write(file);
-        await writer.close();
-        tell("Partita salvata.");
-      } else {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(file);
-        link.download = name;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-        tell("Download avviato.");
-      }
+      tell(await saveActivity(state, share));
     } catch (e) {
       if (!(e instanceof Error && e.name === "AbortError"))
         tell("Salvataggio non riuscito. Controlla la destinazione.");
@@ -259,6 +267,7 @@ export function BackupPanel({
             Il ripristino sostituisce la partita e le impostazioni attuali.
             Salvale prima se vuoi conservarle.{" "}
             {info.start !== null &&
+              info.pausedAt === null &&
               "Il cronometro ripartirà dal tempo salvato."}
           </p>
           <button
@@ -266,7 +275,7 @@ export function BackupPanel({
             onClick={() => {
               const delta = Date.now() - backup.saved;
               const actions = backup.data.actions.map((a) =>
-                (a.type === "start" || a.type === "set") && a.at !== undefined
+                "at" in a && a.at !== undefined
                   ? { ...a, at: a.at + delta }
                   : a,
               );

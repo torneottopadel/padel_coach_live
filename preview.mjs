@@ -18,6 +18,7 @@ try {
   await p.emulateMedia({ colorScheme: "light" });
   for (const [j, n] of ["Marco", "Luca", "Paolo", "Andrea"].entries())
     await p.getByLabel("Nome " + (j + 1)).fill(n);
+  await button("Avvia set").tap();
   for (const t of [0, 1, 1, 0, 0]) {
     await button("Game").tap();
     await p.locator("dialog .row").nth(t).tap();
@@ -49,6 +50,8 @@ try {
   await shot("colpi");
   await button("Bandeja").tap();
   await button("Report").tap();
+  await shot("stop");
+  await button("No, non salvare").tap();
   const download = p.waitForEvent("download");
   await button("Salva PDF").tap();
   await (await download).saveAs("anteprime/Report-esempio.pdf");

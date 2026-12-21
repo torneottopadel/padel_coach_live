@@ -48,7 +48,7 @@ export type Hit = {
 };
 export type Action =
   | { type: "remove"; index: number }
-  | { type: "start"; at: number }
+  | { type: "start" | "pause" | "resume" | "stop"; at: number }
   | { type: "set"; at?: number }
   | { type: "game" | "swap"; team?: number }
   | { type: "hit"; hit: Hit }
@@ -88,6 +88,8 @@ export type State = typeof initial;
 export function replay(s: State) {
   let start: number | null = null,
     last: number | null = null;
+  let pausedAt: number | null = null,
+    stopped = false;
   let games = [0, 0],
     flipped = false;
   const sets: number[][] = [],
@@ -95,6 +97,15 @@ export function replay(s: State) {
     wins = [0, 0];
   for (const a of s.actions) {
     if (a.type === "start") start = a.at;
+    if (a.type === "pause" || a.type === "stop") {
+      pausedAt ??= a.at;
+      stopped = a.type === "stop";
+    }
+    if (a.type === "resume" && pausedAt !== null) {
+      if (start !== null) start += Math.max(0, a.at - pausedAt);
+      pausedAt = null;
+      stopped = false;
+    }
     if (a.type === "swap") flipped = !flipped;
     if (a.type === "game") games[a.team!]++;
     if (a.type === "hit") hits.push(a.hit);
@@ -102,8 +113,12 @@ export function replay(s: State) {
     if (a.type === "edit") hits[a.index] = a.hit;
     if (a.type === "set") {
       last =
-        start !== null && a.at !== undefined ? Math.max(0, a.at - start) : null;
+        start !== null && a.at !== undefined
+          ? Math.max(0, (pausedAt ?? a.at) - start)
+          : null;
       start = null;
+      pausedAt = null;
+      stopped = false;
       sets.push(games);
       wins[Number(games[1] > games[0])]++;
       games = [0, 0];
@@ -117,6 +132,8 @@ export function replay(s: State) {
     hits,
     over,
     start,
+    pausedAt,
+    stopped,
     last,
     score: over ? sets.at(-1)! : games,
   };

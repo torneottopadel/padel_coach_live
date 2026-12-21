@@ -24,6 +24,15 @@ try {
   await p.reload();
   await p.getByRole("timer").waitFor();
   assert.notEqual(await clock.innerText(), "00:00");
+  await button("Pausa").tap();
+  const frozen = await clock.innerText();
+  await p.reload();
+  await button("Riprendi").waitFor();
+  assert.equal(await clock.innerText(), frozen);
+  await button("Riprendi").tap();
+  await button("Stop").tap();
+  await button("Chiudi").tap();
+  await button("Pausa").waitFor();
   await p.getByLabel("Nome 1").fill("Marco");
   await p.screenshot({ path: "/tmp/padel-tablet.png" });
   await button("Campo").tap({ position: { x: 50, y: 80 } });
@@ -50,11 +59,13 @@ try {
   await p.reload();
   assert.equal(await button("Avvia prossimo set").innerText(), stopped);
   await button("Report").tap();
+  await button("No, non salvare").tap();
   assert.equal(await p.locator(".map circle").count(), 2);
   const download = p.waitForEvent("download");
   await button("Salva PDF").tap();
   await (await download).saveAs("/tmp/padel-test.pdf");
   await button("Chiudi").tap();
+  await button("Annulla").tap();
   await button("Annulla").tap();
   await p.getByRole("timer").waitFor();
   await p.setViewportSize({ width: 390, height: 844 });
@@ -122,6 +133,7 @@ try {
   await button("Chiudi").tap();
   assert.equal(await p.locator(".markers circle").count(), 0);
   await button("Report").tap();
+  await button("No, non salvare").tap();
   assert.equal(await p.locator(".map circle").count(), 8);
   for (const el of await p
     .locator("fieldset input:checked")
@@ -138,6 +150,7 @@ try {
   await p.getByLabel("Chiave API OpenAI").fill("sk-TEST_DUMMY_VALUE");
   await button("Chiudi").tap();
   await button("Report").tap();
+  await button("No, non salvare").tap();
   await p.getByLabel("Suggerimenti tecnici").check();
   const fallback = p.waitForEvent("download");
   await button("Salva PDF con IA").tap();

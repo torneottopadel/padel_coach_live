@@ -1,4 +1,4 @@
-import { BackupPanel } from "./Backup";
+import { BackupPanel, saveActivity } from "./Backup";
 import { SetClock } from "./SetClock";
 import { version } from "../package.json";
 import { useDevice } from "./device";
@@ -98,6 +98,8 @@ function App({ start }: { start: State }) {
     hits,
     over,
     start: startedAt,
+    pausedAt,
+    stopped,
     last,
   } = replay(s);
   const [focus, setFocus] = useState(false),
@@ -106,11 +108,12 @@ function App({ start }: { start: State }) {
   const [key, setKey] = useState(""),
     [busy, setBusy] = useState(false),
     [message, notify] = useState("");
+  const [cutoff, stopAt] = useState(0);
   const anchor = useRef({ x: 0, y: 0 });
 
   const [writing, setWriting] = useState(false);
   const device = useDevice(
-    (s.awake || focus) && !over,
+    (s.awake || focus) && !over && !stopped,
     error || busy || writing || (!!modal && modal !== "settings"),
   );
 
@@ -215,7 +218,37 @@ function App({ start }: { start: State }) {
     if (s.haptic) navigator.vibrate?.(22);
     toast(player(s, pending!.p) + " · " + (name || "Evento registrato"));
   }
+  function confirmStop(report: boolean) {
+    stopAt(Date.now());
+    notify("");
+    open(report ? "beforeReport" : "stop");
+  }
+  async function finish(save: boolean) {
+    const actions: Action[] =
+      over || stopped
+        ? s.actions
+        : [...s.actions, { type: "stop", at: cutoff }];
+    if (save) {
+      setBusy(true);
+      try {
+        toast(await saveActivity({ ...s, actions }, "pick"));
+      } catch (e) {
+        notify(
+          e instanceof Error && e.name === "AbortError"
+            ? "Salvataggio annullato."
+            : "Salvataggio non riuscito. Riprova.",
+        );
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    update({ actions });
+    notify("");
+    open(modal === "beforeReport" ? "report" : "");
+  }
   function tap(e: React.MouseEvent<HTMLButtonElement>) {
+    if (pausedAt !== null) return;
     const b = e.currentTarget.getBoundingClientRect();
     const u = (e.clientX - b.left) / b.width,
       v = (e.clientY - b.top) / b.height,
@@ -263,6 +296,8 @@ function App({ start }: { start: State }) {
   );
   const short = s.fmt >= 4;
   const title: Record<string, string> = {
+    stop: "Interrompi attività",
+    beforeReport: "Report partita",
     settings: "Impostazioni",
     game: short ? "Chi ha vinto il punto?" : "Chi ha vinto il game?",
     set: "Chiudi set",
@@ -340,6 +375,18 @@ function App({ start }: { start: State }) {
         <small className="release">{release}</small>
         <SetClock
           start={startedAt}
+          pausedAt={
+            pausedAt ??
+            (["stop", "beforeReport"].includes(modal) ? cutoff : null)
+          }
+          stopped={stopped}
+          onPause={() =>
+            add({
+              type: pausedAt === null ? "pause" : "resume",
+              at: Date.now(),
+            })
+          }
+          onStop={() => confirmStop(false)}
           last={last}
           over={over}
           onStart={() => add({ type: "start", at: Date.now() })}
@@ -531,7 +578,7 @@ function App({ start }: { start: State }) {
           {[0, 1, 2, 3].map(label)}
           <button
             className="swap"
-            disabled={over}
+            disabled={over || pausedAt !== null}
             aria-label="Cambio campo"
             onClick={() => {
               add({ type: "swap" });
@@ -544,8 +591,14 @@ function App({ start }: { start: State }) {
         {note && <output>{note}</output>}
       </div>
       <button className="mode" onClick={() => open("settings")}>
-        {over ? "Partita conclusa" : formats[s.fmt]} · {hits.length} eventi{" "}
-        <ChevronDown size={14} />
+        {over
+          ? "Partita conclusa"
+          : stopped
+            ? "Attività interrotta"
+            : pausedAt !== null
+              ? "In pausa"
+              : formats[s.fmt]}{" "}
+        · {hits.length} eventi <ChevronDown size={14} />
       </button>
       <footer>
         <button
@@ -558,14 +611,18 @@ function App({ start }: { start: State }) {
           <Undo2 />
           Annulla
         </button>
-        {over ? (
+        {over || stopped ? (
           <button className="primary" onClick={() => open("reset")}>
             <Plus />
             Nuova partita
           </button>
         ) : (
           <>
-            <button className="primary" onClick={() => open("game")}>
+            <button
+              disabled={pausedAt !== null}
+              className="primary"
+              onClick={() => open("game")}
+            >
               <Plus />
               {short ? "Punto" : "Game"}
             </button>
@@ -582,7 +639,7 @@ function App({ start }: { start: State }) {
             outcome(-1);
             choose("");
             notify("");
-            open("report");
+            confirmStop(true);
           }}
         >
           <FileText />
@@ -616,6 +673,30 @@ function App({ start }: { start: State }) {
               <X />
             </button>
           </div>
+          {["stop", "beforeReport"].includes(modal) && (
+            <>
+              <p className="stopQuestion">
+                Vuoi interrompere il rilevamento e salvare l'attività?
+              </p>
+              <p>
+                Il file della partita può essere ripristinato. La sessione resta
+                disponibile sul dispositivo anche senza esportazione.
+              </p>
+              {message && <p role="status">{message}</p>}
+              <div className="stopChoices">
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => finish(true)}
+                >
+                  Sì, salva
+                </button>
+                <button disabled={busy} onClick={() => finish(false)}>
+                  No, non salvare
+                </button>
+              </div>
+            </>
+          )}
           {modal === "light" && pending && (
             <>
               <small>{zones[pending.z]}</small>
