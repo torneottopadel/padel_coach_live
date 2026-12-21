@@ -55,7 +55,6 @@ function readBackup(raw: string): Backup {
   );
   valid(
     typeof s.awake === "boolean" &&
-      (s.alphabetical === undefined || typeof s.alphabetical === "boolean") &&
       typeof s.haptic === "boolean" &&
       Object.keys(initial.report).every(
         (k) => typeof s.report[k as keyof State["report"]] === "boolean",
@@ -73,6 +72,7 @@ function readBackup(raw: string): Backup {
   );
   valid(Array.isArray(s.actions));
   let count = 0;
+  const games = [0, 0];
   for (const a of s.actions) {
     switch (a.type) {
       case "pause":
@@ -84,10 +84,14 @@ function readBackup(raw: string): Backup {
       case "swap":
         break;
       case "set":
+        games.fill(0);
         valid(a.at === undefined || int(a.at, b.saved));
         break;
+      case "subtract":
       case "game":
         valid(a.team === 0 || a.team === 1);
+        games[a.team] += a.type === "game" ? 1 : -1;
+        valid(games[a.team] >= 0);
         break;
       case "remove":
         valid(int(a.index, count - 1));

@@ -50,6 +50,7 @@ export type Hit = {
   elapsed?: number;
 };
 export type Action =
+  | { type: "subtract"; team: number }
   | { type: "remove"; index: number }
   | { type: "start" | "pause" | "resume" | "stop"; at: number }
   | { type: "set"; at?: number }
@@ -57,7 +58,6 @@ export type Action =
   | { type: "hit"; hit: Hit }
   | { type: "edit"; index: number; hit: Hit };
 export const initial = {
-  alphabetical: true,
   teamNames: ["", ""],
   names: ["", "", "", ""],
   notes: "",
@@ -90,6 +90,24 @@ export const initial = {
   actions: [] as Action[],
 };
 export type State = typeof initial;
+// Keep corrections in the undo log. Ignore only the last matching award in the same set.
+export function correctedActions(s: State) {
+  const ignored = new Set<number>();
+  const awards: number[][] = [[], []];
+  s.actions.forEach((a, i) => {
+    if (a.type === "set") {
+      awards[0] = [];
+      awards[1] = [];
+    }
+    if (a.type === "game") awards[a.team!].push(i);
+    if (a.type === "subtract") {
+      const last = awards[a.team].pop();
+      if (last !== undefined) ignored.add(last);
+      ignored.add(i);
+    }
+  });
+  return ignored.size ? s.actions.filter((_, i) => !ignored.has(i)) : s.actions;
+}
 export function replay(s: State) {
   let start: number | null = null,
     last: number | null = null;
@@ -100,7 +118,7 @@ export function replay(s: State) {
   const sets: number[][] = [],
     hits: Hit[] = [],
     wins = [0, 0];
-  for (const a of s.actions) {
+  for (const a of correctedActions(s)) {
     if (a.type === "start") start = a.at;
     if (a.type === "pause" || a.type === "stop") {
       pausedAt ??= a.at;
@@ -113,9 +131,10 @@ export function replay(s: State) {
     }
     if (a.type === "swap") flipped = !flipped;
     if (a.type === "game") games[a.team!]++;
-    if (a.type === "hit") hits.push(a.hit);
+    if (a.type === "hit") hits.push({ ...a.hit, game: games[0] + games[1] });
     if (a.type === "remove") hits.splice(a.index, 1);
-    if (a.type === "edit") hits[a.index] = a.hit;
+    if (a.type === "edit")
+      hits[a.index] = { ...a.hit, game: hits[a.index].game };
     if (a.type === "set") {
       last =
         start !== null && a.at !== undefined

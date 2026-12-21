@@ -1,4 +1,4 @@
-import { zones, type Hit, type State } from "./model";
+import { correctedActions, zones, type Hit, type State } from "./model";
 export type Period = "Game" | "Set" | "10 minuti";
 export const counts = (a: Hit[]) =>
   [0, 1, 2].map((c) => a.filter((h) => h.c === c).length);
@@ -35,7 +35,7 @@ export function series(s: State, a: Hit[], unit: Period) {
         winner,
       });
   }
-  for (const action of s.actions) {
+  for (const action of correctedActions(s)) {
     if (action.type === "game") {
       if (unit === "Game") push(action.team);
       game++;

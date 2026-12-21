@@ -8,6 +8,7 @@ import {
   formats,
   rules,
   replay,
+  correctedActions,
   teamLabels,
   zones,
   type State,
@@ -219,7 +220,7 @@ export async function pdf(
     head("Colpi · inclusi servizio e risposta se annotati");
     groups(hits, (h) => h.shot || "Non specificato");
   }
-  if (opt.score && s.actions.some((a) => a.type === "game")) {
+  if (opt.score && correctedActions(s).some((a) => a.type === "game")) {
     page("Andamento manuale");
     line(teams.join(" - "), true);
     let set = 1,
@@ -246,7 +247,7 @@ export async function pdf(
         );
       }
     };
-    for (const a of s.actions) {
+    for (const a of correctedActions(s)) {
       if (a.type === "set") {
         flush();
         set++;

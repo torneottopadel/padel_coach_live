@@ -44,8 +44,25 @@ try {
   });
   assert.equal(await p.locator("h2").innerText(), "Marco");
   await button("Rosso").click({ delay: 500 });
-  await p.screenshot({ path: "/tmp/padel-grid.png" });
-  await button("Bandeja").click();
+  await p.screenshot({ path: "/tmp/padel-rotella.png" });
+  await p.getByRole("option", { name: "Bandeja", exact: true }).tap();
+  await button("Conferma").tap();
+  await button("Aggiungi game a Home").tap();
+  await button("Aggiungi game a Away").tap();
+  await button("Sottrai game a Home").tap();
+  assert.deepEqual(await p.locator(".team strong").allTextContents(), [
+    "0",
+    "1",
+  ]);
+  assert.ok(await button("Sottrai game a Home").isDisabled());
+  assert.equal(await p.locator(".markers circle").count(), 2);
+  await button("Annulla").tap();
+  assert.deepEqual(await p.locator(".team strong").allTextContents(), [
+    "1",
+    "1",
+  ]);
+  await button("Annulla").tap();
+  await button("Annulla").tap();
   await button("Game").tap();
   await p.locator("dialog .row").first().tap();
   await button("Fine set").tap();

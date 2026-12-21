@@ -1,3 +1,4 @@
+import { ShotPicker } from "./ShotPicker";
 import { Insights } from "./PlayerCards";
 import { BackupPanel, saveActivity } from "./Backup";
 import { SetClock } from "./SetClock";
@@ -15,6 +16,7 @@ import {
   RefreshCw,
   X,
   Plus,
+  Minus,
   Trash2,
   Flag,
   ChevronDown,
@@ -28,7 +30,6 @@ import {
   colors,
   teamLabels,
   defaultTeams,
-  variants,
   initial,
   replay,
   reportPlayers,
@@ -293,13 +294,6 @@ function App({ start }: { start: State }) {
     open("light");
   }
   const available = s.shots.filter((v) => v.on[pending?.z || 0]);
-  const list = s.alphabetical !== false;
-  if (list) available.sort((a, b) => a.n.localeCompare(b.n, "it"));
-  const toggleList = (
-    <button className="quick" onClick={() => update({ alphabetical: !list })}>
-      {list ? "Mostra griglia" : "Elenco alfabetico"}
-    </button>
-  );
   const selected = hits.filter(
     (h) =>
       (who < 0 || who === h.p) &&
@@ -310,6 +304,11 @@ function App({ start }: { start: State }) {
   const [teamIndex, chooseTeam] = useState(0);
   const teams = teamLabels(s);
   const short = s.fmt >= 4;
+  function adjustScore(team: number, subtract = false) {
+    if (over || pausedAt !== null || (subtract && !games[team])) return;
+    add(subtract ? { type: "subtract", team } : { type: "game", team });
+    if (s.haptic) navigator.vibrate?.(22);
+  }
   const title: Record<string, string> = {
     rename: "Nomi delle squadre",
     stop: "Interrompi attività",
@@ -437,6 +436,27 @@ function App({ start }: { start: State }) {
       <section className="score">
         {[0, 1].map((t) => (
           <div key={t} className={"team team" + t}>
+            <div className="scoreAdjust">
+              <button
+                disabled={over || pausedAt !== null}
+                aria-label={
+                  "Aggiungi " + (short ? "punto" : "game") + " a " + teams[t]
+                }
+                onClick={() => adjustScore(t)}
+              >
+                <Plus />
+              </button>
+              <button
+                disabled={over || pausedAt !== null || !games[t]}
+                aria-label={
+                  "Sottrai " + (short ? "punto" : "game") + " a " + teams[t]
+                }
+                onClick={() => adjustScore(t, true)}
+              >
+                <Minus />
+              </button>
+            </div>
+            <strong>{score[t]}</strong>
             <button
               type="button"
               className="teamLabel"
@@ -449,7 +469,6 @@ function App({ start }: { start: State }) {
               <i className={"dot t" + t} />
               <b>{teams[t]}</b>
             </button>
-            <strong>{score[t]}</strong>
           </div>
         ))}
         <div className="sets">
@@ -813,34 +832,17 @@ function App({ start }: { start: State }) {
           )}
           {modal === "shots" && pending && (
             <>
-              <button className="row" onClick={() => record(pending.c)}>
+              <div className="shotContext">
                 <i className="dot" style={{ background: colors[pending.c] }} />
-                {player(s, pending.p)} · Solo evento
-              </button>
-              {toggleList}
-              <div className={list ? "grid shotList" : "grid"}>
-                {available.map(({ n }) =>
-                  variants(n).length ? (
-                    <div key={n}>
-                      {n}
-                      <section>
-                        {variants(n).map((v) => (
-                          <button
-                            key={v}
-                            onClick={() => record(pending.c, n + " · " + v)}
-                          >
-                            {v}
-                          </button>
-                        ))}
-                      </section>
-                    </div>
-                  ) : (
-                    <button key={n} onClick={() => record(pending.c, n)}>
-                      {n}
-                    </button>
-                  ),
-                )}
+                {player(s, pending.p)} · {zones[pending.z]}
               </div>
+              <ShotPicker
+                names={available
+                  .map((v) => v.n)
+                  .sort((a, b) => a.localeCompare(b, "it"))}
+                previous={pending.shot}
+                confirm={(shot) => record(pending.c, shot)}
+              />
             </>
           )}
           {modal === "rename" && (
@@ -879,11 +881,7 @@ function App({ start }: { start: State }) {
           )}
           {modal === "game" &&
             teams.map((n, t) => (
-              <button
-                key={t}
-                className="row"
-                onClick={() => add({ type: "game", team: t })}
-              >
+              <button key={t} className="row" onClick={() => adjustScore(t)}>
                 <i className={"dot t" + t} />
                 {n}
                 <b>
@@ -1073,7 +1071,6 @@ function App({ start }: { start: State }) {
                     Le scelte valgono per entrambe le squadre. Deseleziona una
                     colonna per usare solo il semaforo.
                   </p>
-                  {toggleList}
                   <div className="config">
                     <b>Colpo</b>
                     {zones.map((z) => (

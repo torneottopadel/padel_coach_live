@@ -42,7 +42,8 @@ try {
           y = Math.round(b.height * 0.3);
         await court.tap({ position: { x, y } });
         await button("Rosso").click({ delay: 500 });
-        await button("Bandeja").tap();
+        await p.getByRole("option", { name: "Bandeja", exact: true }).tap();
+        await button("Conferma").tap();
         const dots = p.locator(".markers circle");
         assert.equal(await dots.count(), flipped ? 2 : 1);
         const d = await dots.last().boundingBox();

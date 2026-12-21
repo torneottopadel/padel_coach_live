@@ -48,7 +48,8 @@ try {
   await shot("semaforo");
   await button("Rosso").click({ delay: 500 });
   await shot("colpi");
-  await button("Bandeja").tap();
+  await p.getByRole("option", { name: "Bandeja", exact: true }).tap();
+  await button("Conferma").tap();
   await button("Report").tap();
   await shot("stop");
   await button("No, non salvare").tap();
