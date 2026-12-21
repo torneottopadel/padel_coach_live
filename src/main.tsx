@@ -571,7 +571,7 @@ function App({ start }: { start: State }) {
                 )}
                 <g
                   className="markers"
-                  style={{ transform: flipped ? "rotate(180deg)" : "none" }}
+                  transform={flipped ? "rotate(180 50 100)" : undefined}
                 >
                   {visible.map(({ h, index: i }) => (
                     <circle

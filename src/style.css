@@ -227,7 +227,6 @@ h3 {
   stroke: var(--court);
   stroke-width: 0.7;
 }
-.markers,
 .swap svg {
   transform-origin: center;
   transition: transform 0.35s;
