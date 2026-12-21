@@ -26,7 +26,8 @@ import {
   formats,
   rules,
   colors,
-  teams,
+  teamLabels,
+  defaultTeams,
   variants,
   initial,
   replay,
@@ -306,8 +307,11 @@ function App({ start }: { start: State }) {
       (kind < 0 || kind === h.c) &&
       (!shot || h.shot === shot),
   );
+  const [teamIndex, chooseTeam] = useState(0);
+  const teams = teamLabels(s);
   const short = s.fmt >= 4;
   const title: Record<string, string> = {
+    rename: "Nomi delle squadre",
     stop: "Interrompi attività",
     beforeReport: "Report partita",
     settings: "Impostazioni",
@@ -433,10 +437,18 @@ function App({ start }: { start: State }) {
       <section className="score">
         {[0, 1].map((t) => (
           <div key={t} className={"team team" + t}>
-            <span>
+            <button
+              type="button"
+              className="teamLabel"
+              aria-label={"Modifica squadra " + teams[t]}
+              onClick={() => {
+                chooseTeam(t);
+                open("rename");
+              }}
+            >
               <i className={"dot t" + t} />
-              {teams[t]}
-            </span>
+              <b>{teams[t]}</b>
+            </button>
             <strong>{score[t]}</strong>
           </div>
         ))}
@@ -831,6 +843,40 @@ function App({ start }: { start: State }) {
               </div>
             </>
           )}
+          {modal === "rename" && (
+            <form
+              className="teamForm"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                update({
+                  teamNames: defaultTeams.map((n) =>
+                    String(data.get(n) ?? "").trim(),
+                  ),
+                });
+                open("");
+              }}
+            >
+              {defaultTeams.map((n, i) => (
+                <label className="row" key={n}>
+                  <i className={"dot t" + i} />
+                  {n}
+                  <input
+                    name={n}
+                    autoFocus={teamIndex === i}
+                    defaultValue={s.teamNames[i]}
+                    maxLength={20}
+                    placeholder={n}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </label>
+              ))}
+              <p>Lascia vuoto un campo per ripristinare il nome originale.</p>
+              <button type="submit" className="primary">
+                Salva nomi
+              </button>
+            </form>
+          )}
           {modal === "game" &&
             teams.map((n, t) => (
               <button
@@ -848,7 +894,7 @@ function App({ start }: { start: State }) {
           {modal === "set" && (
             <>
               <h2>
-                Home {games[0]} – {games[1]} Away
+                {teams[0]} {games[0]} – {games[1]} {teams[1]}
               </h2>
               {games[0] === games[1] ? (
                 <p>Il risultato è in parità. Registra prima il vincitore.</p>
@@ -880,7 +926,12 @@ function App({ start }: { start: State }) {
               <button
                 className="row danger"
                 onClick={() => {
-                  update({ notes: "", actions: [], names: initial.names });
+                  update({
+                    notes: "",
+                    actions: [],
+                    teamNames: initial.teamNames,
+                    names: initial.names,
+                  });
                   open("");
                 }}
               >
@@ -932,8 +983,8 @@ function App({ start }: { start: State }) {
                       }
                     >
                       <option value="-1">Entrambi i lati</option>
-                      <option value="0">Solo Home</option>
-                      <option value="1">Solo Away</option>
+                      <option value="0">Solo {teams[0]}</option>
+                      <option value="1">Solo {teams[1]}</option>
                     </select>
                   </label>
                   <p>
@@ -1242,7 +1293,7 @@ function App({ start }: { start: State }) {
                 ))}
               </svg>
               <p>
-                {selected.length} eventi · Campo iniziale, Home in alto. I
+                {selected.length} eventi · Campo iniziale, {teams[0]} in alto. I
                 filtri agiscono solo sulla mappa.
               </p>
               <fieldset disabled={busy}>

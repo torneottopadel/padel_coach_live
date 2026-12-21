@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Download, Upload, Share } from "lucide-react";
-import { initial, replay, type State } from "./model";
+import { initial, teamLabels, replay, type State } from "./model";
 
 function valid(condition: unknown): asserts condition {
   if (!condition) throw Error("File non valido");
@@ -23,6 +23,12 @@ function readBackup(raw: string): Backup {
       int(b.saved, 8640000000000000),
   );
   const s = b.data;
+  if (s.teamNames === undefined) s.teamNames = initial.teamNames;
+  valid(
+    Array.isArray(s.teamNames) &&
+      s.teamNames.length === 2 &&
+      s.teamNames.every((n) => text(n, 20)),
+  );
   valid(
     Array.isArray(s.names) &&
       s.names.length === 4 &&
@@ -263,8 +269,9 @@ export function BackupPanel({
               "Partita senza nomi"}
           </strong>
           <p>
-            {info.hits.length} eventi · {info.sets.length} set conclusi · Home{" "}
-            {info.score[0]} – {info.score[1]} Away
+            {info.hits.length} eventi · {info.sets.length} set conclusi ·{" "}
+            {teamLabels(backup.data)[0]} {info.score[0]} – {info.score[1]}{" "}
+            {teamLabels(backup.data)[1]}
           </p>
           <p>
             Il ripristino sostituisce la partita e le impostazioni attuali.

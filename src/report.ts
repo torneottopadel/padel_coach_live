@@ -8,7 +8,7 @@ import {
   formats,
   rules,
   replay,
-  teams,
+  teamLabels,
   zones,
   type State,
   type Hit,
@@ -18,6 +18,7 @@ export async function pdf(
   ai = "",
   selection?: { chosen: number[]; zone: number; unit: Period },
 ) {
+  const teams = teamLabels(s);
   const opt = s.report;
   // Normalize the 16-bit brand PNG before jsPDF decodes its color channels.
   const image = new Image();
@@ -56,7 +57,15 @@ export async function pdf(
     if (y) doc.addPage();
     doc.setDrawColor("#dcecff").line(14, 32, 196, 32);
     doc.addImage(logo, "PNG", 14, 5, 68, 0, "brand");
-    text(title, 14, 28, 15, true, "#102b4b");
+    doc.setFont("helvetica", "bold").setFontSize(15);
+    text(
+      title,
+      14,
+      28,
+      Math.min(15, (15 * 180) / doc.getTextWidth(title)),
+      true,
+      "#102b4b",
+    );
     text(stamp, 172, 12, 9, false, "#102b4b");
     text(
       "Osservazioni selettive   /   " + doc.getNumberOfPages(),
@@ -168,7 +177,8 @@ export async function pdf(
     true,
   );
   line(
-    "Home - Away     " +
+    teams.join(" - ") +
+      "     " +
       pages
         .map((g, i) => "Set " + (i + 1) + "   " + g.join(" - "))
         .join("      "),
@@ -210,7 +220,8 @@ export async function pdf(
     groups(hits, (h) => h.shot || "Non specificato");
   }
   if (opt.score && s.actions.some((a) => a.type === "game")) {
-    page("Andamento manuale · Home - Away");
+    page("Andamento manuale");
+    line(teams.join(" - "), true);
     let set = 1,
       g = [0, 0],
       prev = -1,
@@ -224,9 +235,13 @@ export async function pdf(
         line(
           "Serie massima " +
             (s.fmt >= 4 ? "punti" : "game") +
-            " consecutivi: Home " +
+            " consecutivi: " +
+            teams[0] +
+            " " +
             best[0] +
-            ", Away " +
+            ", " +
+            teams[1] +
+            " " +
             best[1],
         );
       }
@@ -298,7 +313,7 @@ export async function pdf(
         doc
           .setFillColor(colors[h.c])
           .circle(14 + h.x * 5.5, 38 + h.y * 5.5, h.c === 2 ? 1.35 : 1, "FD");
-      text("Posizioni iniziali · Home in alto", 77, 45, 11, true);
+      text("Posizioni iniziali · " + teams[0] + " in alto", 77, 45, 11, true);
       ["Vincenti", "Errori forzati", "Errori non forzati"].forEach((n, j) => {
         doc.setFillColor(colors[j]).circle(79, 57 + j * 9, 2, "F");
         text(n + "   " + a.filter((h) => h.c === j).length, 85, 58 + j * 9);

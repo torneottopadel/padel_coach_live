@@ -8,7 +8,9 @@ export const formats = [
   "Super tie-break",
 ];
 export const rules = ["Tie-break", "Super tie-break", "Senza tie-break"];
-export const teams = ["Home", "Away"];
+export const defaultTeams = ["Home", "Away"];
+export const teamLabels = (s: State) =>
+  defaultTeams.map((fallback, i) => s.teamNames?.[i]?.trim() || fallback);
 export const colors = ["#16c878", "#ffbf22", "#ff414b"];
 export const catalog = [
   "Servizio",
@@ -56,6 +58,7 @@ export type Action =
   | { type: "edit"; index: number; hit: Hit };
 export const initial = {
   alphabetical: true,
+  teamNames: ["", ""],
   names: ["", "", "", ""],
   notes: "",
   visibleMode: 0,
