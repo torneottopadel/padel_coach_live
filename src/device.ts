@@ -1,50 +1,96 @@
 import { useEffect, useRef, useState } from "react";
-import { registerSW } from "virtual:pwa-register";
 
-export function useDevice(awake: boolean) {
+export function useDevice(awake: boolean, blocked: boolean) {
   const [wake, setWake] = useState(false);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState("");
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined);
-  const install = useRef<ReturnType<typeof registerSW> | undefined>(undefined);
+
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    if (ready && !blocked) {
+      const next = new URL(location.href);
+      next.searchParams.set("refresh", String(Date.now()));
+      location.replace(next.href);
+    }
+  }, [ready, blocked]);
   async function check() {
+    const reg = registration.current;
+    if (!navigator.onLine) {
+      setStatus("Dispositivo offline. Riprova quando torna la rete.");
+      return;
+    }
+    if (!reg) {
+      setReady(true);
+      return;
+    }
+    setChecking(true);
+    setStatus("Ricerca della versione più recente…");
     try {
-      if (!registration.current)
-        return setStatus(
-          "Aggiornamenti disponibili nella versione installata o online.",
-        );
-      setStatus("Verifica in corso…");
-      await registration.current.update();
-      setStatus(
-        registration.current.installing
-          ? "Scaricamento in corso…"
-          : "Verifica completata",
-      );
+      await reg.update();
+      const worker = reg.installing || reg.waiting;
+      if (worker) {
+        setStatus("Aggiornamento in corso…");
+        await new Promise<void>((resolve, reject) => {
+          const changed = () => {
+            if (worker.state === "installed")
+              worker.postMessage({ type: "SKIP_WAITING" });
+            if (worker.state === "activated") resolve();
+            if (worker.state === "redundant") reject();
+          };
+          worker.addEventListener("statechange", changed);
+          changed();
+        });
+      }
+
+      setReady(true);
     } catch {
-      setStatus("Verifica non riuscita. Controlla la connessione.");
+      setStatus("Verifica non riuscita. Riprova con una connessione stabile.");
+    } finally {
+      setChecking(false);
     }
   }
   useEffect(() => {
-    install.current = registerSW({
-      immediate: true,
-      onNeedRefresh: () => setReady(true),
-      onOfflineReady: () => setStatus("Disponibile offline"),
-      onRegisteredSW: (_, r) => {
-        registration.current = r;
-      },
-      onRegisterError: () => setStatus("Cache offline non disponibile"),
-    });
+    if (!("serviceWorker" in navigator) || !import.meta.env.PROD) return;
+    const url = new URL(location.href);
+    if (url.searchParams.has("refresh")) {
+      url.searchParams.delete("refresh");
+      history.replaceState(history.state, "", url);
+    }
+    const sw = navigator.serviceWorker;
+    let current = sw.controller;
+    const changed = () => {
+      if (current && sw.controller && sw.controller !== current) setReady(true);
+      current = sw.controller;
+    };
+    const acknowledge = (event: MessageEvent) => {
+      if (event.data === "padel-upgrade")
+        event.ports[0]?.postMessage("handled");
+    };
+    sw.addEventListener("message", acknowledge);
+    sw.addEventListener("controllerchange", changed);
     const refresh = () => {
       if (!document.hidden && navigator.onLine)
         registration.current?.update().catch(() => {});
     };
+    sw.register("/sw.js", { updateViaCache: "none" })
+      .then((r) => {
+        registration.current = r;
+        refresh();
+        sw.ready.then(() => setStatus("App disponibile offline"));
+      })
+      .catch(() => setStatus("Cache offline non disponibile"));
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("online", refresh);
-    const id = setInterval(refresh, 3600000);
+    window.addEventListener("pageshow", refresh);
+    const id = setInterval(refresh, 60000);
     return () => {
       clearInterval(id);
+      sw.removeEventListener("controllerchange", changed);
+      sw.removeEventListener("message", acknowledge);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("online", refresh);
+      window.removeEventListener("pageshow", refresh);
     };
   }, []);
   useEffect(() => {
@@ -87,5 +133,5 @@ export function useDevice(awake: boolean) {
       void lock?.release();
     };
   }, [awake]);
-  return { wake, ready, check, status, apply: () => install.current?.(true) };
+  return { wake, ready, check, status, checking };
 }

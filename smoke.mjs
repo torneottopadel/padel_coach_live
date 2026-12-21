@@ -16,6 +16,14 @@ try {
   await p.waitForFunction(() => navigator.serviceWorker.controller);
   await p.context().setOffline(true);
   await p.reload();
+  await button("Avvia set").tap();
+  const clock = p.locator("header .clock");
+  await p.waitForFunction(() =>
+    document.querySelector("[role=timer]")?.textContent?.match(/00:0[1-9]/),
+  );
+  await p.reload();
+  await p.getByRole("timer").waitFor();
+  assert.notEqual(await clock.innerText(), "00:00");
   await p.getByLabel("Nome 1").fill("Marco");
   await p.screenshot({ path: "/tmp/padel-tablet.png" });
   await button("Campo").tap({ position: { x: 50, y: 80 } });
@@ -33,7 +41,14 @@ try {
   await p.locator("dialog .row").first().tap();
   await button("Fine set").tap();
   await button("Conferma risultato").tap();
+  const stopped = await button("Avvia prossimo set").innerText();
+  assert.ok(!stopped.startsWith("00:00"));
+  await button("Avvia prossimo set").tap();
+  assert.equal(await clock.innerText(), "00:00");
+  await button("Annulla").tap();
+  await button("Avvia prossimo set").waitFor();
   await p.reload();
+  assert.equal(await button("Avvia prossimo set").innerText(), stopped);
   await button("Report").tap();
   assert.equal(await p.locator(".map circle").count(), 2);
   const download = p.waitForEvent("download");
@@ -41,6 +56,7 @@ try {
   await (await download).saveAs("/tmp/padel-test.pdf");
   await button("Chiudi").tap();
   await button("Annulla").tap();
+  await p.getByRole("timer").waitFor();
   await p.setViewportSize({ width: 390, height: 844 });
   await p.screenshot({ path: "/tmp/padel-phone.png" });
   await button("Impostazioni").tap();

@@ -3,7 +3,8 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   plugins: [
     VitePWA({
-      registerType: "prompt",
+      injectRegister: false,
+      registerType: "autoUpdate",
       manifest: {
         lang: "it",
         display: "fullscreen",
@@ -21,9 +22,10 @@ export default defineConfig({
           type: "image/png",
         })),
       },
-      workbox: {
-        clientsClaim: true,
-        cacheId: "padel-live-v2",
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.js",
+      injectManifest: {
         globPatterns: ["**/*.{html,js,css,png,ico,woff2}"],
       },
     }),

@@ -20,8 +20,16 @@ Per ogni nuova release beta incrementa la versione minore di una unità (Beta 0.
 
 Focus mostra gli ultimi tre eventi del set sui lati osservati. Tocca un pallino per correggerlo, annullarlo o annotare un altro evento nella stessa posizione. Il comando Annulla nella barra ripristina anche una correzione o cancellazione.
 
-In Impostazioni → Dispositivo puoi controllare gli aggiornamenti. L’app li cerca anche al ritorno in primo piano e quando torna la rete. Applica la nuova versione durante una pausa. Schermo sempre acceso, vibrazione e schermo intero dipendono dal dispositivo e dal browser.
+La PWA verifica gli aggiornamenti all’avvio, al ritorno in primo piano, alla riconnessione e ogni minuto in primo piano. Carica automaticamente la versione nuova. Puoi anche scegliere Impostazioni → Dispositivo → Forza aggiornamento. Il ricaricamento rimuove la chiave API tenuta in memoria. Schermo sempre acceso, vibrazione e schermo intero dipendono dal dispositivo e dal browser.
 
 ## Analisi facoltativa
 
 La funzione Vercel `api/analysis.js` richiede HTTPS e una chiave OpenAI fornita in Impostazioni → Analisi IA. La chiave viene mantenuta nella memoria della pagina, esclusa dal salvataggio locale e inviata al server del progetto solo per l’esportazione con IA. Usa solo installazioni fidate. L’API può comportare costi. Nomi, note, coordinate e testo dei colpi personalizzati sono esclusi. La funzione invia i conteggi aggregati a OpenAI con store disattivato. In assenza di rete, chiave o funzione server il report usa suggerimenti locali. Per testare il server senza chiamate reali usa `node --test analysis.test.mjs`. La sola anteprima Vite non esegue le funzioni Vercel.
+
+## File della partita
+
+In Impostazioni → File, Salva partita esporta un JSON con nomi, note, eventi, impostazioni, punteggio e cronometro. La chiave OpenAI è esclusa. Scegli una cartella locale o sincronizzata nel selettore del dispositivo. Se il browser scarica direttamente il file, spostalo da Download. Su iPad usa anche Condividi o salva in File quando disponibile.
+
+Ripristina da file controlla formato e contenuto prima della conferma. La conferma sostituisce la sessione, senza unire partite diverse. Il tempo trascorso fra esportazione e ripristino non viene aggiunto al cronometro. Il file è in chiaro e va conservato in uno spazio privato.
+
+Per il test offline del ripristino, avvia l'anteprima sulla porta 4173 ed esegui `node backup.test.mjs`. Per il test di migrazione passa a `node check-update.mjs` la cartella dist di una build precedente, ad esempio la Beta 0.6.

@@ -121,7 +121,7 @@ header button {
     0 0 0 1px var(--line);
   border-radius: 22px;
 }
-header button,
+header button[aria-label="Impostazioni"],
 .swap {
   width: 44px;
   padding: 0;
@@ -280,8 +280,8 @@ h3 {
   margin: 4px 0;
 }
 footer {
-  padding: 7px;
-  width: min(100%, 590px);
+  padding: 9px;
+  width: min(100%, 630px);
   gap: 4px;
 }
 footer button {
@@ -704,6 +704,7 @@ header .release {
 }
 header .focusToggle {
   width: auto;
+  padding: 10px 18px;
   margin-left: auto;
   margin-right: 8px;
   font-size: 14px;
@@ -767,7 +768,7 @@ fieldset {
 }
 .categories button {
   font-size: 14px;
-  padding: 3px;
+  padding: 9px 6px;
 }
 .categories [aria-pressed="true"] {
   background: var(--panel);
@@ -835,4 +836,162 @@ legend {
   .focus footer {
     margin: 0;
   }
+}
+
+header {
+  gap: 10px;
+}
+header .clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+  margin: auto;
+  padding: 10px 20px;
+  border-radius: 24px;
+}
+header button.clock {
+  color: #052d25;
+  background: #44e6a3;
+  font-size: 16px;
+  box-shadow: 0 2px 6px #002f241a;
+}
+header button.clock:active {
+  background: #27cf8d;
+}
+.lastTime {
+  padding-left: 10px;
+  border-left: 1px solid #073c3450;
+  font-size: 15px;
+}
+header .focusToggle {
+  margin-right: 0;
+  letter-spacing: 0;
+}
+header .release {
+  margin-left: 0;
+}
+header button[aria-label="Impostazioni"] {
+  position: relative;
+  flex-shrink: 0;
+}
+header button .dot {
+  position: absolute;
+  top: 3px;
+  right: 0;
+}
+header span.clock {
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+header span.clock svg {
+  color: var(--accent);
+}
+@media (max-width: 770px) {
+  header .brand {
+    width: 36px;
+    height: 36px;
+    background-image: var(--icon);
+  }
+  header .release {
+    display: none;
+  }
+  header {
+    gap: 6px;
+    padding: 0 2px;
+  }
+  header .clock,
+  header button.clock {
+    font-size: 15px;
+    padding: 10px 14px;
+    gap: 7px;
+  }
+  header .focusToggle {
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 490px), (max-height: 700px) and (orientation: landscape) {
+  header .focusToggle {
+    width: 44px;
+    min-width: 44px;
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+  }
+  header button.clock:has(.lastTime) {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 7px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .lastTime {
+    grid-column: 2;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+  }
+  header button.clock:has(.lastTime) svg {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 360px) {
+  header .brand {
+    display: none;
+  }
+}
+@media (max-height: 700px) and (orientation: landscape) {
+  header .brand,
+  header .release {
+    display: none;
+  }
+  header {
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 26%;
+    gap: 5px;
+    top: 6px;
+  }
+  header .clock,
+  header button.clock,
+  header button.clock:has(.lastTime) {
+    grid-column: 1/-1;
+    font-size: 14px;
+    padding: 7px 10px;
+    min-height: 40px;
+    margin: auto;
+  }
+  header .focusToggle,
+  header button[aria-label="Impostazioni"] {
+    margin: auto;
+  }
+  .score {
+    top: 110px;
+  }
+  .mode {
+    bottom: 1%;
+  }
+}
+.categories button:last-child {
+  grid-column: 1/-1;
+}
+.backup section {
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 12px 16px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.backup section h3 {
+  margin-top: 4px;
+}
+.backup .row {
+  padding-inline: 14px;
 }

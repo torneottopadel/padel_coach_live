@@ -1,3 +1,5 @@
+import { BackupPanel } from "./Backup";
+import { SetClock } from "./SetClock";
 import { version } from "../package.json";
 import { useDevice } from "./device";
 import { analyze } from "./analysis";
@@ -39,10 +41,25 @@ const release = version.endsWith("-beta")
   : version;
 const db = new Dexie("PadelCoachManager");
 db.version(1).stores({ session: "id" });
+// Recover the latest action if a reload interrupted the IndexedDB transaction.
+const pendingKey = "padel.pending-session";
+function restorePending(): State | undefined {
+  try {
+    return (
+      JSON.parse(sessionStorage.getItem(pendingKey) || "null") || undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
 const root = createRoot(document.getElementById("root")!);
 db.table("session")
   .get(1)
-  .then((row) => root.render(<App start={{ ...initial, ...row?.data }} />))
+  .then((row) =>
+    root.render(
+      <App start={{ ...initial, ...(restorePending() ?? row?.data) }} />,
+    ),
+  )
   .catch(() =>
     root.render(
       <p>
@@ -73,7 +90,16 @@ function App({ start }: { start: State }) {
     timer = useRef(0),
     hold = useRef(0),
     held = useRef(false);
-  const { games, score, sets, flipped, hits, over } = replay(s);
+  const {
+    games,
+    score,
+    sets,
+    flipped,
+    hits,
+    over,
+    start: startedAt,
+    last,
+  } = replay(s);
   const [focus, setFocus] = useState(false),
     [editing, edit] = useState(-1),
     [tab, setTab] = useState("Partita");
@@ -81,7 +107,13 @@ function App({ start }: { start: State }) {
     [busy, setBusy] = useState(false),
     [message, notify] = useState("");
   const anchor = useRef({ x: 0, y: 0 });
-  const device = useDevice((s.awake || focus) && !over);
+
+  const [writing, setWriting] = useState(false);
+  const device = useDevice(
+    (s.awake || focus) && !over,
+    error || busy || writing || (!!modal && modal !== "settings"),
+  );
+
   const count = focus ? 3 : [Infinity, 3, 5, s.lastN, 0][s.visibleMode];
   const radius = [1.15, 1.65, 2.4][s.dotSize];
   const markers = hits
@@ -96,11 +128,37 @@ function App({ start }: { start: State }) {
   const ids = reportPlayers(s, hits);
   const update = (patch: Partial<State>) =>
     set((old) => ({ ...old, ...patch }));
-  useEffect(() => {
+  useLayoutEffect(() => {
+    let current = true;
+    const clear = () => {
+      try {
+        sessionStorage.removeItem(pendingKey);
+      } catch {}
+    };
+    const backup = () => {
+      try {
+        sessionStorage.setItem(pendingKey, JSON.stringify(s));
+      } catch {
+        clear();
+      }
+    };
+    window.addEventListener("pagehide", backup);
     db.table("session")
       .put({ id: 1, data: s })
-      .then(() => fail(false))
-      .catch(() => fail(true));
+      .then(() => {
+        if (current) {
+          window.removeEventListener("pagehide", backup);
+          clear();
+          fail(false);
+        }
+      })
+      .catch(() => {
+        if (current) fail(true);
+      });
+    return () => {
+      current = false;
+      window.removeEventListener("pagehide", backup);
+    };
   }, [s]);
   useEffect(() => {
     if (modal) {
@@ -266,6 +324,10 @@ function App({ start }: { start: State }) {
   }
   return (
     <main
+      onFocus={(e) => {
+        if (e.target.matches("input,textarea")) setWriting(true);
+      }}
+      onBlur={() => setWriting(false)}
       className={
         ["auto", "day", "night"][s.theme] +
         " turf" +
@@ -276,6 +338,12 @@ function App({ start }: { start: State }) {
       <header>
         <span className="brand" role="img" aria-label="Padel Coach Live" />
         <small className="release">{release}</small>
+        <SetClock
+          start={startedAt}
+          last={last}
+          over={over}
+          onStart={() => add({ type: "start", at: Date.now() })}
+        />
         <button
           className="focusToggle"
           aria-pressed={focus}
@@ -680,7 +748,7 @@ function App({ start }: { start: State }) {
               ) : (
                 <button
                   className="primary"
-                  onClick={() => add({ type: "set" })}
+                  onClick={() => add({ type: "set", at: Date.now() })}
                 >
                   Conferma risultato
                 </button>
@@ -723,6 +791,7 @@ function App({ start }: { start: State }) {
                   "Colpi",
                   "Dispositivo",
                   "Analisi IA",
+                  "File",
                 ].map((n) => (
                   <button
                     key={n}
@@ -733,6 +802,18 @@ function App({ start }: { start: State }) {
                   </button>
                 ))}
               </nav>
+              {tab === "File" && (
+                <BackupPanel
+                  state={s}
+                  restore={(snapshot) => {
+                    set(snapshot);
+                    edit(-1);
+                    pick(undefined);
+                    open("");
+                    toast("Partita ripristinata");
+                  }}
+                />
+              )}
               {tab === "Partita" && (
                 <>
                   <label className="row">
@@ -945,19 +1026,15 @@ function App({ start }: { start: State }) {
                   )}
                   <button
                     className="row"
-                    disabled={error && device.ready}
-                    onClick={() =>
-                      device.ready ? device.apply() : device.check()
-                    }
+                    disabled={error || device.checking}
+                    onClick={device.check}
                   >
-                    {device.ready
-                      ? "Aggiorna e riapri"
-                      : "Verifica aggiornamenti"}
+                    {device.checking ? "Aggiornamento…" : "Forza aggiornamento"}
                     <RefreshCw size={17} />
                   </button>
                   <p>
                     {device.ready
-                      ? "Nuova versione pronta. Aggiorna durante una pausa."
+                      ? "Aggiornamento pronto. Ricaricamento appena possibile."
                       : device.status}
                   </p>
                   <p>

@@ -48,7 +48,9 @@ export type Hit = {
 };
 export type Action =
   | { type: "remove"; index: number }
-  | { type: "game" | "swap" | "set"; team?: number }
+  | { type: "start"; at: number }
+  | { type: "set"; at?: number }
+  | { type: "game" | "swap"; team?: number }
   | { type: "hit"; hit: Hit }
   | { type: "edit"; index: number; hit: Hit };
 export const initial = {
@@ -84,18 +86,24 @@ export const initial = {
 };
 export type State = typeof initial;
 export function replay(s: State) {
+  let start: number | null = null,
+    last: number | null = null;
   let games = [0, 0],
     flipped = false;
   const sets: number[][] = [],
     hits: Hit[] = [],
     wins = [0, 0];
   for (const a of s.actions) {
+    if (a.type === "start") start = a.at;
     if (a.type === "swap") flipped = !flipped;
     if (a.type === "game") games[a.team!]++;
     if (a.type === "hit") hits.push(a.hit);
     if (a.type === "remove") hits.splice(a.index, 1);
     if (a.type === "edit") hits[a.index] = a.hit;
     if (a.type === "set") {
+      last =
+        start !== null && a.at !== undefined ? Math.max(0, a.at - start) : null;
+      start = null;
       sets.push(games);
       wins[Number(games[1] > games[0])]++;
       games = [0, 0];
@@ -108,6 +116,8 @@ export function replay(s: State) {
     sets,
     hits,
     over,
+    start,
+    last,
     score: over ? sets.at(-1)! : games,
   };
 }
