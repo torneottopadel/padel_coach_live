@@ -1,3 +1,5 @@
+import { series, observations, type Period } from "./insights";
+import { chart } from "./chart";
 import { jsPDF } from "jspdf";
 import {
   colors,
@@ -11,7 +13,11 @@ import {
   type State,
   type Hit,
 } from "./model";
-export async function pdf(s: State, ai = "") {
+export async function pdf(
+  s: State,
+  ai = "",
+  selection?: { chosen: number[]; zone: number; unit: Period },
+) {
   const opt = s.report;
   // Normalize the 16-bit brand PNG before jsPDF decodes its color channels.
   const image = new Image();
@@ -105,6 +111,53 @@ export async function pdf(s: State, ai = "") {
         n,
         a.filter((h) => key(h) === n),
       );
+  }
+
+  function visual(
+    a: Hit[],
+    unit: Period,
+    showMap: boolean,
+    showZones: boolean,
+  ) {
+    const rows = series(s, a, unit);
+    for (let j = 0; j < Math.max(1, rows.length); j += 10) {
+      room(123);
+      line(player(s, a[0].p).slice(0, 30) + " / " + unit, true);
+      const pic = chart(a, rows.slice(j, j + 10), showMap, showZones);
+      doc.addImage(pic.toDataURL(), "PNG", 14, y, 182, 106, undefined, "FAST");
+      y += 114;
+    }
+    if (unit === "10 minuti")
+      line(
+        "Minuti dall’avvio del set. Eventi senza orario esclusi dalla curva: " +
+          a.filter((h) => h.elapsed == null).length,
+      );
+    return rows;
+  }
+  if (selection) {
+    for (const i of selection.chosen) {
+      const a = hits.filter(
+        (h) => h.p === i && (selection.zone < 0 || h.z === selection.zone),
+      );
+      page(
+        player(s, i).slice(0, 32) +
+          " / " +
+          (zones[selection.zone] ?? "Tutte le zone"),
+      );
+      if (!a.length) {
+        line("Nessuna annotazione.");
+        continue;
+      }
+      const rows = visual(a, selection.unit, true, true);
+      line(
+        "Solo eventi annotati. Il giallo include le note. I vuoti indicano periodi senza dati.",
+      );
+      for (const note of observations(a, rows)) line(note);
+      head("Zone");
+      groups(a, (h) => zones[h.z]);
+    }
+    doc.save("Padel-Coach-Live-Schede.pdf");
+    return;
   }
   page("Report partita");
   line(
@@ -230,7 +283,7 @@ export async function pdf(s: State, ai = "") {
   for (const i of ids) {
     const a = hits.filter((h) => h.p === i);
     if (!a.length) continue;
-    const tips = opt.advice && !ai && a.some((h) => h.c === 2);
+    const tips = opt.advice;
     if (!opt.individual && !opt.maps && !tips) continue;
     page(teams[Math.floor(i / 2)] + "  /  " + player(s, i).slice(0, 32));
     if (opt.maps) {
@@ -252,30 +305,15 @@ export async function pdf(s: State, ai = "") {
       });
       y = 154;
     }
+    if (opt.individual) {
+      visual(a, "Game", opt.maps, opt.zones);
+      if (opt.sets && new Set(a.map((h) => h.set)).size > 1)
+        visual(a, "Set", false, opt.zones);
+    }
     if (tips) {
-      const errors = a.filter((h) => h.c === 2);
-      const key = (h: Hit) => zones[h.z] + (h.shot ? " · " + h.shot : "");
-      const worst = errors
-        .map(key)
-        .sort(
-          (a, b) =>
-            errors.filter((h) => key(h) === b).length -
-            errors.filter((h) => key(h) === a).length,
-        )[0];
-      if (worst) {
-        line("Priorità di lavoro", true);
-        const message =
-          worst +
-          " (" +
-          errors.filter((h) => key(h) === worst).length +
-          " errori non forzati). " +
-          [
-            "Prova volée controllate con bersagli ampi prima di cercare la chiusura.",
-            "Allena lo split step e la scelta del momento per avanzare.",
-            "Lavora sulla profondità e sul recupero della posizione dopo il colpo.",
-          ][errors.find((h) => key(h) === worst)!.z];
-        line(message);
-      }
+      room(28);
+      line("Osservazioni · " + player(s, i), true);
+      for (const note of observations(a, series(s, a, "Game"))) line(note);
     }
     if (opt.individual) {
       head("Riepilogo individuale");

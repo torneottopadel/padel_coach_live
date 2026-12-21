@@ -1,3 +1,4 @@
+import { Insights } from "./PlayerCards";
 import { BackupPanel, saveActivity } from "./Backup";
 import { SetClock } from "./SetClock";
 import { version } from "../package.json";
@@ -280,6 +281,10 @@ function App({ start }: { start: State }) {
       y: flipped ? 20 - y : y,
       z: d < s.attack ? 0 : d > 10 - s.defense ? 2 : 1,
       set: sets.length,
+      elapsed:
+        startedAt === null
+          ? undefined
+          : Math.max(0, (pausedAt ?? Date.now()) - startedAt),
       game: games[0] + games[1],
       c: 0,
       shot: "",
@@ -287,6 +292,13 @@ function App({ start }: { start: State }) {
     open("light");
   }
   const available = s.shots.filter((v) => v.on[pending?.z || 0]);
+  const list = s.alphabetical !== false;
+  if (list) available.sort((a, b) => a.n.localeCompare(b.n, "it"));
+  const toggleList = (
+    <button className="quick" onClick={() => update({ alphabetical: !list })}>
+      {list ? "Mostra griglia" : "Elenco alfabetico"}
+    </button>
+  );
   const selected = hits.filter(
     (h) =>
       (who < 0 || who === h.p) &&
@@ -303,6 +315,7 @@ function App({ start }: { start: State }) {
     set: "Chiudi set",
     reset: "Nuova partita",
     report: "Report partita",
+    insights: "Scheda giocatore",
     shots: "Scegli il colpo",
     light: pending
       ? (editing >= 0 ? "Modifica · " : "") + player(s, pending.p)
@@ -590,16 +603,21 @@ function App({ start }: { start: State }) {
         </div>
         {note && <output>{note}</output>}
       </div>
-      <button className="mode" onClick={() => open("settings")}>
-        {over
-          ? "Partita conclusa"
-          : stopped
-            ? "Attività interrotta"
-            : pausedAt !== null
-              ? "In pausa"
-              : formats[s.fmt]}{" "}
-        · {hits.length} eventi <ChevronDown size={14} />
-      </button>
+      <div className="mode">
+        <button onClick={() => open("settings")}>
+          {over
+            ? "Partita conclusa"
+            : stopped
+              ? "Attività interrotta"
+              : pausedAt !== null
+                ? "In pausa"
+                : formats[s.fmt]}{" "}
+          · {hits.length} eventi <ChevronDown size={14} />
+        </button>
+        <button className="quick" onClick={() => open("insights")}>
+          Scheda
+        </button>
+      </div>
       <footer>
         <button
           disabled={!s.actions.length}
@@ -728,6 +746,13 @@ function App({ start }: { start: State }) {
                         pick({
                           ...pending,
                           shot: "",
+                          elapsed:
+                            startedAt === null
+                              ? undefined
+                              : Math.max(
+                                  0,
+                                  (pausedAt ?? Date.now()) - startedAt,
+                                ),
                           game: games[0] + games[1],
                         });
                       }}
@@ -780,7 +805,8 @@ function App({ start }: { start: State }) {
                 <i className="dot" style={{ background: colors[pending.c] }} />
                 {player(s, pending.p)} · Solo evento
               </button>
-              <div className="grid">
+              {toggleList}
+              <div className={list ? "grid shotList" : "grid"}>
                 {available.map(({ n }) =>
                   variants(n).length ? (
                     <div key={n}>
@@ -996,6 +1022,7 @@ function App({ start }: { start: State }) {
                     Le scelte valgono per entrambe le squadre. Deseleziona una
                     colonna per usare solo il semaforo.
                   </p>
+                  {toggleList}
                   <div className="config">
                     <b>Colpo</b>
                     {zones.map((z) => (
@@ -1153,8 +1180,13 @@ function App({ start }: { start: State }) {
               <small>Padel Coach Live · {release}</small>
             </>
           )}
+          {modal === "insights" && <Insights s={s} ids={ids} hits={hits} />}
           {modal === "report" && (
             <>
+              <details>
+                <summary>Scheda e PDF individuale</summary>
+                <Insights s={s} ids={ids} hits={hits} />
+              </details>
               <div className="filters">
                 <select value={who} onChange={(e) => filter(+e.target.value)}>
                   <option value="-1">Tutti i giocatori</option>

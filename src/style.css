@@ -728,7 +728,7 @@ dialog.light {
   position: fixed;
   inset: auto;
   margin: 0;
-  width: min(290px, 95vw);
+  width: min(248px, 95vw);
   max-height: 94dvh;
 }
 dialog.light::backdrop {
@@ -742,7 +742,7 @@ dialog.light::backdrop {
   margin: 10px 0;
 }
 .light .lights button {
-  width: min(23vw, 72px);
+  width: min(20vw, 56px);
 }
 .light p {
   margin: 6px 0;
@@ -1079,5 +1079,89 @@ header span.clock svg {
   header button.clock[aria-label="Riprendi attività"] {
     font-size: 13px;
     padding: 7px 9px;
+  }
+}
+.mode,
+.choices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mode > button:first-child {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  font: inherit;
+  gap: 4px;
+}
+.quick,
+.analysis button,
+.analysis select,
+dialog summary {
+  background: var(--bg);
+  color: var(--accent);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-weight: 600;
+  min-height: 42px;
+  cursor: pointer;
+  margin: 4px 0;
+}
+.mode .quick,
+.choices button[aria-pressed="true"] {
+  background: #075dc9;
+  color: white;
+}
+.mode .quick {
+  min-height: 34px;
+  margin: 0;
+  padding: 6px 14px;
+}
+.choices {
+  flex-wrap: wrap;
+}
+.choices > * {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analysis img {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+}
+.analysis p {
+  font-size: 15px;
+  line-height: 1.45;
+}
+dialog.insights {
+  width: min(720px, 96vw);
+}
+.grid.shotList {
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.grid.shotList > * {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 14px;
+  text-align: left;
+}
+.shotList section {
+  margin: 0;
+  gap: 6px;
+}
+.shotList section button {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+@media (max-height: 700px) and (orientation: landscape) {
+  .mode {
+    flex-direction: column;
+    gap: 0;
   }
 }

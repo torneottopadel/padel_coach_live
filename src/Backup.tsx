@@ -49,6 +49,7 @@ function readBackup(raw: string): Backup {
   );
   valid(
     typeof s.awake === "boolean" &&
+      (s.alphabetical === undefined || typeof s.alphabetical === "boolean") &&
       typeof s.haptic === "boolean" &&
       Object.keys(initial.report).every(
         (k) => typeof s.report[k as keyof State["report"]] === "boolean",
@@ -101,6 +102,8 @@ function readBackup(raw: string): Backup {
             int(h.p, 3) &&
             int(h.c, 2) &&
             int(h.z, 2) &&
+            (h.elapsed === undefined ||
+              int(h.elapsed, Number.MAX_SAFE_INTEGER)) &&
             text(h.shot, 100) &&
             int(h.set, 2) &&
             int(h.game, s.actions.length),

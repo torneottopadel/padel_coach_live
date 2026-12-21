@@ -45,6 +45,7 @@ export type Hit = {
   shot: string;
   set: number;
   game: number;
+  elapsed?: number;
 };
 export type Action =
   | { type: "remove"; index: number }
@@ -54,6 +55,7 @@ export type Action =
   | { type: "hit"; hit: Hit }
   | { type: "edit"; index: number; hit: Hit };
 export const initial = {
+  alphabetical: true,
   names: ["", "", "", ""],
   notes: "",
   visibleMode: 0,
