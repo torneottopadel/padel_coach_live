@@ -80,6 +80,15 @@ export function useDevice(awake: boolean, blocked: boolean) {
     sw.register("/sw.js", { updateViaCache: "none" })
       .then((r) => {
         registration.current = r;
+        if (r.waiting) r.waiting.postMessage({ type: "SKIP_WAITING" });
+        r.addEventListener("updatefound", () => {
+          const worker = r.installing;
+          worker?.addEventListener("statechange", () => {
+            if (worker.state === "installed" && r.waiting)
+              r.waiting.postMessage({ type: "SKIP_WAITING" });
+            if (worker.state === "activated" && current) setReady(true);
+          });
+        });
         refresh();
         sw.ready.then(() => setStatus("App disponibile offline"));
       })

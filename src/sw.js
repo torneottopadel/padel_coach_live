@@ -9,6 +9,9 @@ import { registerRoute } from "workbox-routing";
 setCacheNameDetails({ prefix: "padel-live-v3" });
 cleanupOutdatedCaches();
 self.skipWaiting();
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+});
 // Handle navigations before Workbox matches "/" to its cached index.html.
 registerRoute(
   ({ request, url }) =>
