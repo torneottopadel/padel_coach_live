@@ -673,6 +673,27 @@ function App({ start }: { start: State }) {
                   className="markers"
                   transform={flipped ? "rotate(180 50 100)" : undefined}
                 >
+                  {visible.map(({ h }) => {
+                    const partner =
+                      h.mate != null && h.id! < h.mate
+                        ? visible.find((m) => m.h.id === h.mate)?.h
+                        : undefined;
+                    return (
+                      partner && (
+                        <line
+                          key={"link-" + h.id}
+                          x1={h.x * 10}
+                          y1={h.y * 10}
+                          x2={partner.x * 10}
+                          y2={partner.y * 10}
+                          stroke="white"
+                          strokeOpacity=".55"
+                          strokeWidth=".38"
+                          strokeDasharray="1.4 1.2"
+                        />
+                      )
+                    );
+                  })}
                   {visible.map(({ h, index: i }) => (
                     <circle
                       key={i}

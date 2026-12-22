@@ -207,19 +207,53 @@ export function EventCourt({
               <path d="M0 100H100" stroke="white" strokeWidth=".95" />
             </g>
           </svg>
-          {from && to && (
-            <svg className="linkOverlay">
-              <line
-                x1={from[0] + "%"}
-                y1={from[1] + "%"}
-                x2={to[0] + "%"}
-                y2={to[1] + "%"}
-                stroke="white"
-                strokeWidth="2"
-                strokeDasharray="5 4"
-              />
-            </svg>
-          )}
+          {(() => {
+            const pairs = hits.flatMap((h) => {
+              const mate =
+                h.mate != null && h.id! < h.mate
+                  ? hits.find((p) => p.id === h.mate)
+                  : undefined;
+              if (!mate) return [];
+              if (chosen && (chosen.id === h.id || chosen.id === mate.id))
+                return [];
+              return [
+                {
+                  id: h.id!,
+                  a: point(h, horizontal, flip),
+                  b: point(mate, horizontal, flip),
+                },
+              ];
+            });
+            if (!pairs.length && !(from && to)) return null;
+            return (
+              <svg className="linkOverlay">
+                {pairs.map(({ id, a, b }) => (
+                  <line
+                    key={id}
+                    x1={a[0] + "%"}
+                    y1={a[1] + "%"}
+                    x2={b[0] + "%"}
+                    y2={b[1] + "%"}
+                    stroke="white"
+                    strokeOpacity=".45"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                  />
+                ))}
+                {from && to && (
+                  <line
+                    x1={from[0] + "%"}
+                    y1={from[1] + "%"}
+                    x2={to[0] + "%"}
+                    y2={to[1] + "%"}
+                    stroke="white"
+                    strokeWidth="2"
+                    strokeDasharray="5 4"
+                  />
+                )}
+              </svg>
+            );
+          })()}
           {hits.map((h, i) => {
             const [left, top] = point(h, horizontal, flip);
             return (
