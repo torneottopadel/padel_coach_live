@@ -57,7 +57,8 @@ export function SetClock({
         Riprendi{running && <span className="lastTime">{value}</span>}
       </button>
     );
-  return running || over ? (
+  if (!running && !over) return null;
+  return (
     <div className="timerBox">
       <span
         className="clock"
@@ -86,11 +87,5 @@ export function SetClock({
         </div>
       )}
     </div>
-  ) : (
-    <button className="clock" aria-label={label} onClick={onStart}>
-      <Play size={18} fill="currentColor" />
-      <span>{last === null ? "Avvia set" : "Avvia prossimo set"}</span>
-      {last !== null && <span className="lastTime">{value}</span>}
-    </button>
   );
 }

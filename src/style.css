@@ -284,6 +284,9 @@ footer {
   gap: 2px;
   border-radius: 16px;
 }
+footer:has(.startSet) {
+  width: min(100%, 490px);
+}
 footer button,
 footer button.primary {
   flex: 1 1 auto;
@@ -294,6 +297,14 @@ footer button.primary {
 }
 footer button.primary {
   box-shadow: inset 0 0 0 4px var(--panel);
+}
+footer button.startSet {
+  color: #052d25;
+  background: #44e6a3;
+  box-shadow: inset 0 0 0 4px var(--panel);
+}
+footer button.startSet:active {
+  background: #27cf8d;
 }
 footer svg {
   width: 16px;
@@ -677,6 +688,9 @@ header .focusToggle {
   margin-top: 10px;
   max-width: 292px;
 }
+.focus footer:has(.startSet) {
+  max-width: 390px;
+}
 .focus .score {
   margin-top: 3px;
 }
@@ -832,6 +846,9 @@ header button.clock:active {
 header .focusToggle {
   margin-right: 0;
   letter-spacing: 0;
+}
+header:not(:has(.clock)) .focusToggle {
+  margin-left: auto;
 }
 header .release {
   margin-left: 0;

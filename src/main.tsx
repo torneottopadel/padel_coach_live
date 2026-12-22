@@ -24,6 +24,7 @@ import {
   Flag,
   ChevronDown,
   Download,
+  Play,
 } from "lucide-react";
 import {
   sections,
@@ -754,6 +755,16 @@ function App({ start }: { start: State }) {
           <Undo2 />
           Annulla
         </button>
+        {startedAt === null && !over && !stopped && (
+          <button
+            className="startSet"
+            aria-label={last === null ? "Avvia set" : "Avvia prossimo set"}
+            onClick={() => add({ type: "start", at: Date.now() })}
+          >
+            <Play size={16} fill="currentColor" />
+            <span>{last === null ? "Avvia set" : "Avvia prossimo set"}</span>
+          </button>
+        )}
         {over || stopped ? (
           <button className="primary" onClick={() => open("reset")}>
             <Plus />
