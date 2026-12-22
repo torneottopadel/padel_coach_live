@@ -1,8 +1,13 @@
 import { setCacheNameDetails } from "workbox-core";
-import { precacheAndRoute, matchPrecache } from "workbox-precaching";
+import {
+  cleanupOutdatedCaches,
+  precacheAndRoute,
+  matchPrecache,
+} from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
 
-setCacheNameDetails({ prefix: "padel-live-v2" });
+setCacheNameDetails({ prefix: "padel-live-v3" });
+cleanupOutdatedCaches();
 self.skipWaiting();
 // Handle navigations before Workbox matches "/" to its cached index.html.
 registerRoute(
@@ -34,6 +39,12 @@ precacheAndRoute(self.__WB_MANIFEST);
 self.addEventListener("activate", (event) =>
   event.waitUntil(
     (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((k) => k.startsWith("padel-live-v2"))
+          .map((k) => caches.delete(k)),
+      );
       const existing = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,

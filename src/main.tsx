@@ -289,7 +289,10 @@ function App({ start }: { start: State }) {
     open(modal === "beforeReport" ? "report" : "");
   }
   function tap(e: React.MouseEvent<HTMLButtonElement>) {
-    if (pausedAt !== null) return;
+    if (pausedAt !== null) {
+      toast(stopped ? "Premi Riprendi per annotare" : "Cronometro in pausa");
+      return;
+    }
     const b = e.currentTarget.getBoundingClientRect();
     const u = (e.clientX - b.left) / b.width,
       v = (e.clientY - b.top) / b.height,
@@ -312,7 +315,10 @@ function App({ start }: { start: State }) {
       open("light");
       return;
     }
-    if (over) return;
+    if (over) {
+      toast("Partita conclusa");
+      return;
+    }
     edit(-1);
     const p = team * 2 + (Number(x >= 5) ^ Number(flipped));
     pick({
