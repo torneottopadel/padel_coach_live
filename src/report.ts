@@ -1,5 +1,16 @@
-import { series, observations, type Period } from "./insights";
-import { chart } from "./chart";
+import { counts, series, type Period } from "./insights";
+import {
+  coaching,
+  groupBy,
+  shotName,
+  opponentPattern,
+  shotProfile,
+  trend,
+  run,
+  focus,
+  byZone,
+} from "./coaching";
+import { duration } from "./SetClock";
 import { jsPDF } from "jspdf";
 import {
   point,
@@ -10,7 +21,8 @@ import {
   formats,
   rules,
   replay,
-  correctedActions,
+  exchanges,
+  dotColor,
   teamLabels,
   zones,
   type State,
@@ -22,7 +34,20 @@ export async function pdf(
   selection?: { chosen: number[]; zone: number; unit: Period },
 ) {
   const teams = teamLabels(s);
-  const opt = s.report;
+  const opt = selection
+    ? {
+        ...s.report,
+        individual: true,
+        teams: false,
+        sets: true,
+        zones: true,
+        shots: true,
+        maps: true,
+        advice: true,
+        history: false,
+        notes: false,
+      }
+    : s.report;
   // Normalize the 16-bit brand PNG before jsPDF decodes its color channels.
   const image = new Image();
   image.src = "/Logo-Light.png";
@@ -39,115 +64,120 @@ export async function pdf(
   const doc = new jsPDF({
       orientation: s.orientation ? "landscape" : "portrait",
     }),
-    { sets, games, hits, over, start } = replay(s);
+    { sets, games, hits: all, over, start } = replay(s);
   const width = doc.internal.pageSize.getWidth(),
     height = doc.internal.pageSize.getHeight();
-  const ids = reportPlayers(s, hits);
+  const ids = selection?.chosen ?? reportPlayers(s, all);
+  const hits = selection
+    ? all.filter(
+        (h) =>
+          ids.includes(h.p) && (selection.zone < 0 || selection.zone === h.z),
+      )
+    : all;
   const current =
     games.some(Boolean) ||
     hits.some((h) => h.set === sets.length) ||
     start !== null;
   const pages = over || (sets.length && !current) ? sets : [...sets, games];
-  const stamp = new Date().toLocaleDateString("it-IT");
-  let y = 0;
-  function text(
-    t: string,
-    x: number,
-    top: number,
-    size = 10,
-    bold = false,
-    color = "#152c47",
-  ) {
+  const wide = !!s.orientation,
+    m = 12,
+    W = width - 2 * m,
+    R = width - m,
+    F = height - 12;
+  const ink = "#102844",
+    blue = "#075aca",
+    muted = "#4a6481",
+    soft = "#edf4fb",
+    line = "#d6e3f0";
+  const palette = ["#05855b", "#996000", "#ce3446"];
+  const scores = pages.map((g) => g.join("-")).join("    ");
+  const match = teams.join("  /  ");
+  let pageNo = 0;
+  const font = (size: number, bold = false, color = ink) =>
     doc
-      .setTextColor(color)
       .setFont("helvetica", bold ? "bold" : "normal")
       .setFontSize(size)
-      .text(t, x, top);
-  }
-  function page(title: string) {
-    if (y) doc.addPage();
-    doc.setDrawColor("#dcecff").line(14, 32, width - 14, 32);
-    doc.addImage(logo, "PNG", 14, 5, 68, 0, "brand");
-    doc.setFont("helvetica", "bold").setFontSize(15);
-    text(
-      title,
-      14,
-      28,
-      Math.min(15, (15 * 180) / doc.getTextWidth(title)),
-      true,
-      "#102b4b",
+      .setTextColor(color);
+  function txt(
+    t: string,
+    x: number,
+    y: number,
+    size = 10,
+    bold = false,
+    color = ink,
+    max = W,
+    align: "left" | "right" | "center" = "left",
+  ) {
+    font(size, bold, color);
+    const cap = Math.min(
+      size,
+      (size * max) / Math.max(0.1, doc.getTextWidth(t)),
     );
-    text(stamp, width - 38, 12, 9, false, "#102b4b");
-    text(
-      "Osservazioni selettive   /   " + doc.getNumberOfPages(),
-      14,
-      height - 8,
-      9,
-      false,
-      "#537290",
-    );
-    y = 40;
+    doc.setFontSize(Math.max(7, cap));
+    if (cap < 7) t = doc.splitTextToSize(t, max - 4)[0] + "…";
+    doc.text(t, x, y, { align });
   }
-  function room(n: number) {
-    if (y + n > height - 16) page("Analisi · continua");
-  }
-  function line(t: string, b = false) {
-    doc.setFont("helvetica", b ? "bold" : "normal").setFontSize(b ? 12 : 10);
-    for (const l of doc.splitTextToSize(t, 180)) {
-      room(8);
-      text(l, 14, y, b ? 12 : 10, b, b ? "#075ab4" : "#19344e");
-      y += b ? 8 : 6;
+  function block(
+    t: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    size = 11,
+    bold = false,
+    color = ink,
+  ) {
+    let lines: string[] = [];
+    do {
+      font(size, bold, color);
+      lines = doc.splitTextToSize(t, w);
+      if (lines.length * size * 0.455 <= h || size <= 7) break;
+      size -= 0.25;
+    } while (true);
+    const limit = Math.max(1, Math.floor(h / (size * 0.455)));
+    if (lines.length > limit) {
+      lines.length = limit;
+      lines[limit - 1] = lines[limit - 1].slice(0, -3) + "…";
     }
+    doc.text(lines, x, y + size * 0.34, { lineHeightFactor: 1.28 });
   }
-  function head(t: string) {
-    room(24);
-    y += 4;
-    line(t, true);
-    row("Eventi", [], true);
-  }
-  function row(n: string, a: Hit[], header = false) {
-    room(8);
-    const counts = colors.map((_, c) => a.filter((h) => h.c === c).length);
-    const cells = header
-      ? [n, "Totali", "Vincenti", "Forzati", "Non forzati", "Saldo"]
-      : [n, a.length, ...counts, counts[0] - counts[1] - counts[2]];
+  function rule(x: number, y: number, w: number) {
     doc
-      .setFillColor(header ? "#dcecff" : "#f3f7fa")
-      .rect(14, y - 5, 182, 7, "F");
-    cells.forEach((v, i) =>
-      text(
-        String(v).slice(0, 48),
-        [16, 87, 105, 127, 148, 177][i],
-        y,
-        i === 0 && n.length > 32 ? 7 : 9,
-        header,
-      ),
+      .setDrawColor(line)
+      .setLineWidth(0.3)
+      .line(x, y, x + w, y);
+  }
+  function box(x: number, y: number, w: number, h: number, c = soft) {
+    doc.setFillColor(c).roundedRect(x, y, w, h, 2.4, 2.4, "F");
+  }
+  function page(label: string, title: string, sub: string) {
+    if (pageNo++) doc.addPage();
+    doc.addImage(logo, "PNG", m, 6, 51, 0, "logo");
+    txt(label.toUpperCase(), R, 13, 9, true, blue, W - 60, "right");
+    rule(m, 18, W);
+    txt(title, m, 30, 22, true, ink, W * 0.66);
+    if (opt.score) txt(scores, R, 29, 14, true, blue, W * 0.33, "right");
+    txt(sub, m, 37, 10, false, muted);
+    rule(m, F, W);
+    txt(
+      "Solo eventi annotati. Il giallo include le note. Tempi dal via del set.",
+      m,
+      F + 6,
+      8,
+      false,
+      muted,
+      W - 24,
     );
-    y += 8;
+    txt(String(pageNo).padStart(2, "0"), R, F + 6, 9, true, blue, 16, "right");
   }
-  function groups(a: Hit[], key: (h: Hit) => string) {
-    for (const n of new Set(a.map(key)))
-      row(
-        n,
-        a.filter((h) => key(h) === n),
-      );
-  }
-
-  function court(a: Hit[], personal = false) {
-    const wide = !!s.orientation;
-    const w = wide ? 176 : 68,
-      h = wide ? 88 : 136;
-    room(h + 16);
-    const x = 14,
-      top = y + 2;
-    doc.setFillColor("#126ac1").rect(x, top, w, h, "F").setDrawColor("#ffffff");
-    const edge = (u: number, v: number) =>
-      wide ? [x + w * v, top + h * (1 - u)] : [x + w * u, top + h * v];
-    function stripe(v: number, to: number, color: string) {
-      const [x0, y0] = edge(0, v),
-        [x1, y1] = edge(1, to);
+  function court(a: Hit[], x: number, y: number, w: number, h: number) {
+    const pos = (u: number, v: number) =>
+      wide ? [x + w * v, y + h * (1 - u)] : [x + w * u, y + h * v];
+    function stripe(v: number, to: number, c: string) {
+      const [x0, y0] = pos(0, v),
+        [x1, y1] = pos(1, to);
       doc
-        .setFillColor(color)
+        .setFillColor(c)
         .rect(
           Math.min(x0, x1),
           Math.min(y0, y1),
@@ -156,289 +186,339 @@ export async function pdf(
           "F",
         );
     }
+    stripe(0, 1, "#1265b8");
     stripe(s.defense / 20, 1 - s.defense / 20, "#2479c9");
-    stripe(0.5 - s.attack / 20, 0.5 + s.attack / 20, "#3589d8");
+    stripe(0.5 - s.attack / 20, 0.5 + s.attack / 20, "#398ddb");
+    doc.setDrawColor("#ffffff");
     for (const d of [0.15, 0.5, 0.85]) {
-      const [x0, y0] = edge(0, d),
-        [x1, y1] = edge(1, d);
+      const [x0, y0] = pos(0, d),
+        [x1, y1] = pos(1, d);
       doc.setLineWidth(d === 0.5 ? 0.7 : 0.3).line(x0, y0, x1, y1);
     }
-    const [l, t] = edge(0.5, 0.15),
-      [r, b] = edge(0.5, 0.85);
+    const [l, t] = pos(0.5, 0.15),
+      [r, b] = pos(0.5, 0.85);
     doc.setLineWidth(0.3).line(l, t, r, b);
     for (const hit of a) {
       const [u, v] = point(hit, wide);
       doc
-        .setFillColor(colors[hit.c])
+        .setFillColor(dotColor(hit))
         .circle(
           x + (u * w) / 100,
-          top + (v * h) / 100,
-          wide ? 1.8 : 1.35,
+          y + (v * h) / 100,
+          hit.killer ? 1.8 : 1.32,
           "FD",
         );
     }
-    const left = x + w + 7;
-    text("Posizioni iniziali", left, top + 6, 11, true);
-    if (!personal) {
-      text(teams[0] + (wide ? " a sinistra" : " in alto"), left, top + 14, 9);
-      text(teams[1] + (wide ? " a destra" : " in basso"), left, top + 21, 9);
-    }
-    ["Vincenti", "Forzati", "Non forzati"].forEach((n, j) => {
-      doc.setFillColor(colors[j]).circle(left + 2, top + 32 + j * 9, 2, "F");
-      text(
-        n + "   " + a.filter((h) => h.c === j).length,
-        left + 8,
-        top + 33 + j * 9,
+    const labels = wide ? [1, 3, 0, 2] : [0, 1, 2, 3];
+    labels.forEach((id, j) => {
+      if (!ids.includes(id)) return;
+      txt(
+        player(s, id),
+        x + (j % 2 ? 0.75 : 0.25) * w,
+        j < 2 ? y - 2 : y + h + 5,
+        9,
+        true,
+        ink,
+        w * 0.48,
+        "center",
       );
     });
-    if (!personal) {
-      const ids = wide ? [1, 0, 3, 2] : [0, 1, 2, 3];
-      const positions = wide
-        ? [
-            "Sinistra in alto",
-            "Sinistra in basso",
-            "Destra in alto",
-            "Destra in basso",
-          ]
-        : [
-            "Alto a sinistra",
-            "Alto a destra",
-            "Basso a sinistra",
-            "Basso a destra",
-          ];
-      ids.forEach((id, j) => {
-        const label = positions[j] + " · " + player(s, id);
-        doc.setFont("helvetica", "normal").setFontSize(9);
-        text(
-          label,
-          left,
-          top + 62 + j * 7,
-          Math.min(9, (9 * (width - left - 12)) / doc.getTextWidth(label)),
-        );
-      });
-    }
-    y += h + 12;
   }
-  function visual(
-    a: Hit[],
-    unit: Period,
-
-    showZones: boolean,
+  function table(
+    title: string,
+    rows: [string, Hit[]][],
+    x: number,
+    y: number,
+    w: number,
+    h: number,
   ) {
-    const rows = series(s, a, unit);
-    for (let j = 0; j < Math.max(1, rows.length); j += 10) {
-      room(123);
-      line(player(s, a[0].p).slice(0, 30) + " / " + unit, true);
-      const pic = chart(a, rows.slice(j, j + 10), showZones);
-      doc.addImage(pic.toDataURL(), "PNG", 14, y, 182, 106, undefined, "FAST");
-      y += 114;
+    if (!rows.length) return;
+    const cols = [0.54, 0.68, 0.82, 0.96];
+    txt(title, x, y, 10, true, blue, w * 0.5);
+    ["Tot.", "V", "F", "NF"].forEach((n, i) =>
+      txt(
+        n,
+        x + w * cols[i],
+        y,
+        8,
+        true,
+        i ? palette[i - 1] : muted,
+        w * 0.12,
+        "right",
+      ),
+    );
+    const step = Math.min(11, (h - 3) / rows.length);
+    rows.forEach(([n, g], i) => {
+      const top = y + 2 + i * step;
+      rule(x, top, w);
+      txt(
+        n,
+        x,
+        top + step * 0.67,
+        Math.min(10, step * 1.6),
+        false,
+        ink,
+        w * 0.42,
+      );
+      [g.length, ...counts(g)].forEach((v, j) =>
+        txt(
+          String(v),
+          x + w * cols[j],
+          top + step * 0.67,
+          10,
+          true,
+          j ? palette[j - 1] : ink,
+          w * 0.12,
+          "right",
+        ),
+      );
+    });
+  }
+  function stats(a: Hit[], title: string, subtitle: string, team: boolean) {
+    page(team ? "Squadra" : "Giocatore", title, subtitle);
+    const metrics = [
+      ["Eventi", a.length],
+      ["Vincenti", counts(a)[0]],
+      ["Forzati", counts(a)[1]],
+      ["Non forzati", counts(a)[2]],
+    ];
+    if (opt.special)
+      metrics.push(
+        ["Killer Point", exchanges(a.filter((h) => h.killer))],
+        ["Collegati¹", exchanges(a.filter((h) => h.mate != null))],
+      );
+    const step = (W + 2) / metrics.length;
+    metrics.forEach(([k, v], i) => {
+      box(m + i * step, 42, step - 2, 18);
+      txt(String(k), m + 3 + i * step, 48, 8, true, muted, step - 6);
+      txt(String(v), m + 3 + i * step, 56.5, 16, true, palette[i - 1] ?? ink);
+    });
+    const cw = wide ? 130 : 68,
+      ch = wide ? 65 : 136;
+    const right = opt.maps ? m + cw + 9 : m,
+      rw = R - right;
+    if (opt.maps) court(a, m, 71, cw, ch);
+    let zoneY = 72;
+    if (opt.zones) {
+      zones.forEach((zone, i) => {
+        const g = byZone(a, i),
+          v = counts(g),
+          y = zoneY + i * 9;
+        txt(zone, right, y, 9, true, ink, rw * 0.27);
+        let x = right + rw * 0.29;
+        const span = rw * 0.41;
+        doc.setFillColor(soft).rect(x, y - 2.9, span, 3, "F");
+        v.forEach((n, j) => {
+          if (n) {
+            const l = (n * span) / g.length;
+            doc.setFillColor(colors[j]).rect(x, y - 2.9, l, 3, "F");
+            x += l;
+          }
+        });
+        txt(v.join("  /  "), R, y, 9, true, ink, rw * 0.28, "right");
+      });
+      zoneY += 32;
     }
-    if (unit === "10 minuti")
-      line(
-        "Minuti dall’avvio del set. Eventi senza orario esclusi dalla curva: " +
-          a.filter((h) => h.elapsed == null).length,
+    const setRows: [string, Hit[]][] = pages.map((_, i) => [
+      "Set " + (i + 1),
+      a.filter((h) => h.set === i),
+    ]);
+    const combine = (
+      rows: [string, Hit[]][],
+      max: number,
+      label: string,
+    ): [string, Hit[]][] =>
+      rows.length <= max
+        ? rows
+        : [
+            ...rows.slice(0, max - 1),
+            [label, rows.slice(max - 1).flatMap((r) => r[1])],
+          ];
+    const unit = selection?.unit;
+    const periodRows: [string, Hit[]][] =
+      unit && unit !== "Set"
+        ? series(s, a, unit)
+            .filter((r) => r.hits.length)
+            .map((r) => [r.label, r.hits])
+        : setRows;
+    if (opt.sets)
+      table(
+        unit ?? "Per set",
+        combine(periodRows, wide ? 5 : 6, "Altri periodi"),
+        right,
+        zoneY,
+        rw,
+        wide ? 39 : 45,
       );
-    return rows;
-  }
-  if (selection) {
-    for (const i of selection.chosen) {
-      const a = hits.filter(
-        (h) => h.p === i && (selection.zone < 0 || h.z === selection.zone),
+    const sy = wide ? 149 : 157;
+    const shots = combine(groupBy(a, shotName), 7, "Altri colpi");
+    if (opt.shots)
+      table(
+        "Colpi",
+        shots,
+        wide ? m : right,
+        sy,
+        wide ? cw : rw,
+        wide ? 42 : 59,
       );
-      page(
-        player(s, i).slice(0, 32) +
-          " / " +
-          (zones[selection.zone] ?? "Tutte le zone"),
+    const tx = wide ? right : m,
+      tw = wide ? rw : W,
+      ty = wide ? 147 : 221;
+    const intro =
+      opponentPattern(s, a, all) || trend(a) || shotProfile(a) || run(a);
+    const cue = focus(s, a, !team);
+    const extra =
+      opt.special && a.some((h) => h.killer)
+        ? "Killer Point: " +
+          a.filter((h) => h.killer && h.c === 0).length +
+          " vinti e " +
+          a.filter((h) => h.killer && h.c !== 0).length +
+          " persi. "
+        : "";
+    if (opt.advice) {
+      box(tx, ty, tw, F - ty - 9, "#e7f2ff");
+      txt("Indicazione tecnica", tx + 4, ty + 7, 10, true, blue);
+      block(
+        cue + "\n" + intro + " " + extra,
+        tx + 4,
+        ty + 10,
+        tw - 8,
+        F - ty - 22,
+        wide ? 10.5 : 12,
       );
-      if (!a.length) {
-        line("Nessuna annotazione.");
-        continue;
-      }
-      court(a, true);
-      const rows = visual(a, selection.unit, true);
-      line(
-        "Solo eventi annotati. Il giallo include le note. I vuoti indicano periodi senza dati.",
-      );
-      for (const note of observations(a, rows)) line(note);
-      head("Zone");
-      groups(a, (h) => zones[h.z]);
     }
-    doc.save("Padel-Coach-Live-Schede.pdf");
-    return;
+    txt(
+      "V = vincenti    F = forzati    NF = non forzati" +
+        (opt.special
+          ? "     Nero = Killer Point    ¹ Scambi collegati, contati una volta."
+          : ""),
+      m,
+      F - 3,
+      8,
+      false,
+      muted,
+    );
   }
-  page("Report partita");
-  line(
-    formats[s.fmt] +
-      (s.fmt < 4 ? " · " + rules[s.rule] : "") +
-      "   /   " +
-      (over ? "Conclusa" : "Parziale"),
-    true,
-  );
-  line(
-    teams.join(" - ") +
-      "     " +
-      pages
-        .map((g, i) => "Set " + (i + 1) + "   " + g.join(" - "))
-        .join("      "),
-  );
-  line(
-    "Solo eventi annotati. Il saldo sottrae entrambi i tipi di errore ai vincenti. Le note gialle sono conteggiate come errori forzati.",
-  );
-  if (ids.length === 2) line("Squadra osservata: " + teams[s.observedTeam]);
-  if (opt.teams) {
-    head("Squadre e giocatori");
-    for (let t = 0; t < 2; t++) {
-      if (!ids.includes(t * 2)) continue;
-      row(
-        teams[t],
-        hits.filter((h) => Math.floor(h.p / 2) === t),
+  const heading =
+    match +
+    (selection ? "    /    " + (zones[selection.zone] ?? "Tutte le zone") : "");
+  if (opt.advice) {
+    page(
+      "Coaching   /   " + formats[s.fmt],
+      "Lettura della partita",
+      heading +
+        "     ·     " +
+        hits.length +
+        " eventi annotati" +
+        (over ? "" : "     ·     Parziale"),
+    );
+    const story = coaching(s, hits, pages, ids, !!selection, all);
+    const leftW = wide ? W * 0.53 : W;
+    const yEnd = wide ? F - 23 : 143;
+    const row = (yEnd - 46) / story.sets.length;
+    story.sets.forEach(({ title, text }, i) => {
+      const y = 46 + i * row;
+      txt(title, m, y + 3, 12, true, blue);
+      block(text, m, y + 6, leftW, row - 10, wide ? 11.2 : 11);
+      if (i < story.sets.length - 1) rule(m, y + row - 3, leftW);
+    });
+    const x = wide ? m + leftW + 9 : m,
+      y = wide ? 43 : 146,
+      w = R - x;
+    const step = (F - y - 19) / story.targets.length;
+    story.targets.forEach(({ title, text }, i) => {
+      const top = y + i * step;
+      box(x, top, w, step - 4);
+      txt(
+        title + "   /   In allenamento",
+        x + 5,
+        top + 9,
+        12,
+        true,
+        blue,
+        w - 10,
       );
-      for (const i of ids.filter((i) => Math.floor(i / 2) === t))
-        row(
-          player(s, i),
-          hits.filter((h) => h.p === i),
-        );
-    }
+      block(text, x + 5, top + 13, w - 10, step - 21, 11);
+    });
+    rule(m, F - 18, W);
+    block(
+      story.special ||
+        "F = forzati, NF = non forzati. Quote sugli eventi annotati. Il confronto divide a metà il tempo fino all’ultima annotazione del set o, senza tempi utili, i game osservati. Pochi eventi rendono instabili le percentuali.",
+      m,
+      F - 15,
+      W,
+      12,
+      10,
+      false,
+      muted,
+    );
   }
-  if (opt.maps && hits.length) {
-    page("Campo completo");
-    court(hits);
-  }
-  if (opt.teams && opt.zones) {
+  if (opt.teams)
     for (const t of [0, 1]) {
-      const teamHits = hits.filter((h) => h.p >> 1 === t);
-      if (!teamHits.length) continue;
-      room(52);
-      head(teams[t] + " · Zone");
-      groups(teamHits, (h) => zones[h.z]);
+      if (!ids.includes(t * 2)) continue;
+      const a = hits.filter((h) => h.p >> 1 === t);
+      stats(
+        a,
+        teams[t],
+        player(s, t * 2) +
+          "   /   " +
+          player(s, t * 2 + 1) +
+          "      ·      " +
+          match,
+        true,
+      );
+    }
+  if (opt.individual)
+    for (const i of ids)
+      stats(
+        hits.filter((h) => h.p === i),
+        player(s, i),
+        teams[i >> 1] + "     /     " + heading,
+        false,
+      );
+  function appendix(title: string, paragraphs: string[]) {
+    let y = F;
+    for (const p of paragraphs) {
+      font(11);
+      for (const l of doc.splitTextToSize(p, W)) {
+        if (y + 7 > F) {
+          page("Approfondimento", title, heading);
+          y = 48;
+        }
+        txt(l, m, y, 11);
+        y += 5.5;
+      }
+      y += 2;
     }
   }
-  if (opt.sets) {
-    head("Per set");
-    pages.forEach((_, i) =>
-      row(
-        "Set " + (i + 1),
-        hits.filter((h) => h.set === i),
+  if (opt.notes && s.notes.trim()) appendix("Note del coach", [s.notes]);
+  if (ai)
+    appendix("Analisi IA", [
+      ...ids.map((i) => "Giocatore " + (i + 1) + " · " + player(s, i)),
+      ai,
+    ]);
+  if (opt.history)
+    appendix(
+      "Cronologia degli eventi",
+      hits.map((h) =>
+        [
+          "Set " + (h.set + 1),
+          (isTieBreak(s.fmt) ? "Punto " : "Game ") + (h.game + 1),
+          h.before?.join("-"),
+          h.elapsed != null ? duration(h.elapsed) : "",
+          player(s, h.p),
+          zones[h.z],
+          shotName(h),
+          ["Vincente", "Forzato", "Non forzato"][h.c],
+          h.killer ? "Killer Point" : "",
+          h.mate != null
+            ? "Collegato a " + player(s, all.find((v) => v.id === h.mate)!.p)
+            : "",
+        ]
+          .filter(Boolean)
+          .join("   ·   "),
       ),
     );
-  }
-  if (opt.zones) {
-    head("Zone");
-    groups(hits, (h) => zones[h.z]);
-  }
-  if (opt.shots) {
-    head("Colpi · inclusi servizio e risposta se annotati");
-    groups(hits, (h) => h.shot || "Non specificato");
-  }
-  if (opt.score && correctedActions(s).some((a) => a.type === "game")) {
-    page("Andamento manuale");
-    line(teams.join(" - "), true);
-    let set = 1,
-      g = [0, 0],
-      prev = -1,
-      run = 0,
-      best = [0, 0],
-      seq: string[] = [];
-    const flush = () => {
-      if (seq.length) {
-        line("Set " + set, true);
-        line(seq.join("   /   "));
-        line(
-          "Serie massima " +
-            (isTieBreak(s.fmt) ? "punti" : "game") +
-            " consecutivi: " +
-            teams[0] +
-            " " +
-            best[0] +
-            ", " +
-            teams[1] +
-            " " +
-            best[1],
-        );
-      }
-    };
-    for (const a of correctedActions(s)) {
-      if (a.type === "set") {
-        flush();
-        set++;
-        g = [0, 0];
-        prev = -1;
-        best = [0, 0];
-        seq = [];
-      }
-      if (a.type === "game") {
-        const t = a.team!;
-        g[t]++;
-        seq.push(g.join("-"));
-        run = t === prev ? run + 1 : 1;
-        best[t] = Math.max(best[t], run);
-        prev = t;
-      }
-    }
-    flush();
-  }
-  if (opt.notes && s.notes.trim()) {
-    line("Note dell’allenatore", true);
-    line(s.notes);
-  }
-  if (opt.history && hits.length) {
-    page("Cronologia degli eventi");
-    hits.forEach((h, i) =>
-      line(
-        i +
-          1 +
-          ". Set " +
-          (h.set + 1) +
-          (!isTieBreak(s.fmt) ? " · Game " + (h.game + 1) : "") +
-          " · " +
-          player(s, h.p) +
-          " · " +
-          zones[h.z] +
-          " · " +
-          ["Vincente", "Forzato", "Non forzato"][h.c] +
-          " · " +
-          (h.shot || "Colpo non indicato"),
-      ),
-    );
-  }
-  if (opt.advice && ai) {
-    page("Analisi IA · OpenAI");
-    for (const i of ids) line("Giocatore " + (i + 1) + " · " + player(s, i));
-    line(ai.replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff\n]/g, " "));
-  }
-  for (const i of ids) {
-    const a = hits.filter((h) => h.p === i);
-    if (!a.length) continue;
-    const tips = opt.advice;
-    if (!opt.individual && !opt.maps && !tips) continue;
-    page(teams[Math.floor(i / 2)] + "  /  " + player(s, i).slice(0, 32));
-    if (opt.maps) court(a);
-    if (opt.individual) {
-      visual(a, "Game", opt.zones);
-      if (opt.sets && new Set(a.map((h) => h.set)).size > 1)
-        visual(a, "Set", opt.zones);
-    }
-    if (tips) {
-      room(28);
-      line("Osservazioni · " + player(s, i), true);
-      for (const note of observations(a, series(s, a, "Game"))) line(note);
-    }
-    if (opt.individual) {
-      head("Riepilogo individuale");
-      row(player(s, i), a);
-      if (opt.zones) {
-        head("Zone");
-        groups(a, (h) => zones[h.z]);
-      }
-      if (opt.sets) {
-        head("Set");
-        groups(a, (h) => "Set " + (h.set + 1));
-      }
-      if (opt.shots) {
-        head("Colpi");
-        groups(a, (h) => h.shot || "Non specificato");
-      }
-    }
-  }
-  doc.save("Padel-Coach-Live-" + stamp.replaceAll("/", "-") + ".pdf");
+  if (!pageNo) stats(hits, "Riepilogo", heading, true);
+  doc.save(selection ? "Padel-Coach-Live-Schede.pdf" : "Padel-Coach-Live.pdf");
 }

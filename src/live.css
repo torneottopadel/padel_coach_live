@@ -519,3 +519,152 @@ dialog.live article {
     display: none;
   }
 }
+.court {
+  touch-action: none;
+}
+.linkOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.wheel .killerOption span {
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: #d7fb00;
+  color: #10243c;
+  font-weight: 750;
+}
+.decisive .wheel + .wheel {
+  flex-basis: 54%;
+  font-size: 15px;
+}
+.decisive .wheel [role="option"] {
+  font-size: clamp(15px, 4vw, 18px);
+}
+.liveTools,
+.playControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.liveTools button,
+.playControls button,
+.sequence button {
+  font-size: 13px;
+  padding: 6px 9px;
+  background: var(--panel);
+  min-height: 36px;
+  border-radius: 11px;
+}
+.liveTools [aria-pressed="true"],
+.sequence [aria-pressed="true"] {
+  background: #075dc9;
+  color: white;
+}
+.liveHelp {
+  font-size: 14px;
+  color: var(--sub);
+}
+.playControls input {
+  min-width: 80px;
+  flex: 1;
+}
+.selectedDot {
+  box-shadow: 0 0 0 6px #ffffff80;
+}
+.eventDetail .unlink {
+  float: none;
+  position: static;
+  color: var(--accent);
+  width: 100%;
+}
+.moment {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.moment p {
+  margin: 4px 0;
+}
+.sequence {
+  position: relative;
+  max-height: 210px;
+  overflow: auto;
+  margin-top: 10px;
+}
+.sequence button {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+}
+.sequence .dot {
+  border: 1px solid white;
+}
+.tallLive .eventCourt {
+  width: min(100%, max(212px, calc((100dvh - 437px) / 2)));
+}
+dialog.insights:has(.versus) {
+  width: min(96vw, 1040px);
+}
+.versus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.versus section {
+  background: var(--bg);
+  padding: 10px;
+  border-radius: 16px;
+  min-width: 0;
+}
+.versus h3 {
+  text-align: center;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+}
+.versus .tall {
+  width: min(100%, max(128px, calc((85dvh - 500px) / 2)));
+}
+.versus .courtNames {
+  height: 30px;
+  font-size: 12px;
+}
+.vsRow,
+.vsRow div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vsRow {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.vsRow b {
+  min-width: 34px;
+}
+.liveLayout {
+  grid-template-rows: auto 1fr;
+}
+@media (orientation: landscape) and (min-width: 741px) {
+  .liveLayout {
+    grid-template-rows: 76px 1fr;
+  }
+  .livePage:not(.zoomed) .liveSide {
+    max-height: calc(100dvh - 106px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .livePage:not(.zoomed) .wide.expandedCourt {
+    max-width: min(100%, max(400px, calc((100dvh - 461px) * 2)));
+  }
+  .livePage:not(.zoomed) .liveBoard:has(.playControls) .wide.expandedCourt {
+    max-width: min(100%, max(400px, calc((100dvh - 518px) * 2)));
+  }
+}

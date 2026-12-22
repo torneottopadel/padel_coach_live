@@ -45,3 +45,11 @@ Allenamento libero accetta un numero libero di set. Una parità non assegna vitt
 Il catalogo base contiene Bandeja, Palla sui piedi, Pallonetto, Servizio, Vibora e Volee. Il servizio offre Primo e Secondo, solo in difesa. Per i salvataggi precedenti si mantengono lo storico degli eventi, le voci personalizzate e le configurazioni di zona modificate compatibili.
 
 Con l’anteprima su localhost:4173 esegui anche `node live.test.mjs`, `node wheel.test.mjs`, `node markers.test.mjs` e `node cards.test.mjs`.
+
+## Beta 0.18
+
+Trascina un vincente su un errore avversario dello stesso game per associare i due eventi. Nel Report Live attiva Collega per modificare gli abbinamenti. Il Killer Point si trova in fondo alla rotella e conserva l’esito originale sotto il marcatore nero.
+
+Report essenziale ripristina una pagina di coaching e una scheda per squadra e giocatore. Le quote di errore si riferiscono agli eventi annotati. Per ogni set il confronto divide a metà il tempo fino all’ultima osservazione oppure usa i game se mancano tempi attendibili. Occorrono almeno tre eventi per fase. Il rapporto tra colpo avversario e zona dell’errore usa solo abbinamenti espliciti. Un singolo episodio è segnalato come tale.
+
+Con l’anteprima su 127.0.0.1:4173 esegui `node rally.test.mjs` per provare trascinamento touch, annullamento, cronologia e riapertura offline.

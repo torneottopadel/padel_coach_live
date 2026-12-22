@@ -59,8 +59,16 @@ export type Hit = {
   game: number;
   elapsed?: number;
   change?: number;
+  killer?: boolean;
+  // Replay metadata. IDs count original hit actions, including removed ones.
+  id?: number;
+  mate?: number;
+  before?: number[];
+  totalTime?: number;
 };
 export type Action =
+  | { type: "link"; from: number; to: number }
+  | { type: "unlink"; from: number }
   | { type: "subtract"; team: number }
   | { type: "remove"; index: number }
   | { type: "start" | "pause" | "resume" | "stop"; at: number }
@@ -87,6 +95,7 @@ export const initial = {
     maps: true,
     advice: true,
     history: false,
+    special: true,
     notes: false,
   },
   observedTeam: -1,
@@ -104,7 +113,11 @@ export const initial = {
 export type State = typeof initial;
 // Normalize the old presets without rewriting any recorded shot.
 export function loadSession(data?: Partial<State>): State {
-  const state = { ...initial, ...data };
+  const state = {
+    ...initial,
+    ...data,
+    report: { ...initial.report, ...data?.report },
+  };
   const key = (n: string) =>
     n
       .normalize("NFD")
@@ -153,7 +166,32 @@ export function correctedActions(s: State) {
   });
   return ignored.size ? s.actions.filter((_, i) => !ignored.has(i)) : s.actions;
 }
+export function compatible(a: Hit, b: Hit) {
+  return (
+    a.id != null &&
+    b.id != null &&
+    a.mate == null &&
+    b.mate == null &&
+    a.set === b.set &&
+    a.game === b.game &&
+    a.p >> 1 !== b.p >> 1 &&
+    (a.c === 0) !== (b.c === 0)
+  );
+}
+export const dotColor = (h: Hit) => (h.killer ? "#080b10" : colors[h.c]);
+export const exchanges = (hits: Hit[]) =>
+  new Set(hits.map((h) => Math.min(h.id!, h.mate ?? Infinity))).size;
 export function replay(s: State) {
+  let serial = 0,
+    previousMs: number | undefined = 0;
+  const byId = new Map<number, Hit>();
+  function unlink(h?: Hit) {
+    if (h?.mate == null) return;
+    const partner = byId.get(h.mate);
+    if (partner) delete partner.mate;
+    delete h.mate;
+  }
+
   let start: number | null = null,
     last: number | null = null;
   let pausedAt: number | null = null,
@@ -185,15 +223,47 @@ export function replay(s: State) {
       games[a.team!]++;
       segments[change].games[a.team!]++;
     }
-    if (a.type === "hit")
-      hits.push({ ...a.hit, change, game: games[0] + games[1] });
-    if (a.type === "remove") hits.splice(a.index, 1);
-    if (a.type === "edit")
-      hits[a.index] = {
+    if (a.type === "hit") {
+      const h: Hit = {
         ...a.hit,
-        change: hits[a.index].change,
-        game: hits[a.index].game,
+        id: serial++,
+        mate: undefined,
+        set: sets.length,
+        change,
+        game: games[0] + games[1],
+        before: [...games],
+        totalTime:
+          previousMs != null && a.hit.elapsed != null
+            ? previousMs + a.hit.elapsed
+            : undefined,
       };
+      hits.push(h);
+      byId.set(h.id!, h);
+    }
+    if (a.type === "link") {
+      const first = byId.get(a.from),
+        second = byId.get(a.to);
+      if (first && second && compatible(first, second)) {
+        first.mate = a.to;
+        second.mate = a.from;
+        if (first.killer || second.killer) first.killer = second.killer = true;
+      }
+    }
+    if (a.type === "unlink") unlink(byId.get(a.from));
+    if (a.type === "remove") {
+      const [removed] = hits.splice(a.index, 1);
+      unlink(removed);
+      byId.delete(removed.id!);
+    }
+    if (a.type === "edit") {
+      const h = hits[a.index];
+      const partner = h.mate == null ? undefined : byId.get(h.mate);
+      if (partner && (partner.c === 0) === (a.hit.c === 0)) unlink(h);
+      h.c = a.hit.c;
+      h.shot = a.hit.shot;
+      h.killer = !!a.hit.killer;
+      if (partner && h.mate != null) partner.killer = h.killer;
+    }
     if (a.type === "set") {
       last =
         start !== null && a.at !== undefined
@@ -202,6 +272,8 @@ export function replay(s: State) {
       start = null;
       pausedAt = null;
       stopped = false;
+      previousMs =
+        last != null && previousMs != null ? previousMs + last : undefined;
       sets.push(games);
       if (games[0] !== games[1]) wins[Number(games[1] > games[0])]++;
       games = [0, 0];
@@ -240,7 +312,7 @@ export function reportPlayers(s: State, hits: Hit[]) {
 }
 
 export const sections: Record<keyof State["report"], string> = {
-  teams: "Squadre e giocatori",
+  teams: "Schede di squadra",
   sets: "Analisi per set",
   zones: "Zone",
   shots: "Colpi",
@@ -249,5 +321,6 @@ export const sections: Record<keyof State["report"], string> = {
   maps: "Mappe degli eventi",
   advice: "Suggerimenti tecnici",
   history: "Cronologia degli eventi",
+  special: "Killer Point e collegamenti",
   notes: "Note dell’allenatore",
 };

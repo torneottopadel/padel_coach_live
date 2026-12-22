@@ -74,6 +74,7 @@ function Wheel({
             role="option"
             aria-selected={index === i}
             id={id + i}
+            className={item === "Killer Point" ? "killerOption" : undefined}
             key={i}
             onClick={() => move(i)}
           >
@@ -99,67 +100,78 @@ function Wheel({
 
 export function ShotPicker({
   names,
+  all,
   previous,
+  killer,
   confirm,
 }: {
   names: string[];
+  all: string[];
   previous: string;
-  confirm: (shot: string) => void;
+  killer?: boolean;
+  confirm: (shot: string, killer: boolean) => void;
 }) {
-  const [index, select] = useState(() =>
-    Math.max(
-      0,
-      names.findIndex(
-        (n) =>
-          n === previous || variants(n).some((v) => n + " · " + v === previous),
-      ),
-    ),
+  const items = [...names, "Killer Point"];
+  const [index, select] = useState(
+    killer
+      ? names.length
+      : Math.max(
+          0,
+          names.findIndex(
+            (n) =>
+              n === previous ||
+              variants(n).some((v) => n + " · " + v === previous),
+          ),
+        ),
   );
-  const name = names[index];
-  const options = name ? variants(name) : [];
+  const kp = index === names.length;
+  const killerShots = [
+    "Solo evento",
+    ...all.flatMap((n) =>
+      variants(n).length ? variants(n).map((v) => n + " · " + v) : [n],
+    ),
+  ];
+  const options = kp ? killerShots : variants(items[index]);
   const [variant, setVariant] = useState(() =>
     Math.max(
       0,
-      options.findIndex((v) => previous === name + " · " + v),
+      options.findIndex(
+        (v) => (kp ? v : items[index] + " · " + v) === previous,
+      ),
     ),
   );
+  const shot = kp
+    ? variant
+      ? options[variant]
+      : ""
+    : items[index] + (options.length ? " · " + options[variant] : "");
   return (
     <>
-      {name ? (
-        <div className="wheels">
+      <div className={"wheels" + (kp ? " decisive" : "")}>
+        <Wheel
+          label="Colpo"
+          items={items}
+          index={index}
+          onSelect={(i) => {
+            if (i !== index) {
+              select(i);
+              setVariant(0);
+            }
+          }}
+        />
+        {options.length > 0 && (
           <Wheel
-            label="Colpo"
-            items={names}
-            index={index}
-            onSelect={(i) => {
-              if (i !== index) {
-                select(i);
-                setVariant(0);
-              }
-            }}
+            key={items[index]}
+            label={kp ? "Colpo del Killer Point" : "Variante"}
+            items={options}
+            index={variant}
+            onSelect={setVariant}
           />
-          {options.length > 0 && (
-            <Wheel
-              key={name}
-              label="Variante"
-              items={options}
-              index={variant}
-              onSelect={setVariant}
-            />
-          )}
-        </div>
-      ) : (
-        <p>Nessun colpo attivo per questa zona.</p>
-      )}
+        )}
+      </div>
       <div className="pickerActions">
-        <button onClick={() => confirm("")}>Solo evento</button>
-        <button
-          className="primary"
-          disabled={!name}
-          onClick={() =>
-            confirm(options.length ? name + " · " + options[variant] : name)
-          }
-        >
+        <button onClick={() => confirm("", kp)}>Solo evento</button>
+        <button className="primary" onClick={() => confirm(shot, kp)}>
           Conferma
         </button>
       </div>

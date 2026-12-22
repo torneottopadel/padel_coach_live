@@ -1,3 +1,5 @@
+import { type LinkEdit, Moment } from "./Links";
+import { exchanges, dotColor } from "./model";
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -113,18 +115,19 @@ function Trend({
 export function Live({
   s,
   previous,
+  linkAction,
   save,
   close,
 }: {
   s: State;
   previous?: Selection;
+  linkAction: LinkEdit;
   save: (v: Selection) => void;
   close: () => void;
 }) {
   const state = replay(s),
     { hits, score, sets, flipped, change, segments, over } = state;
-  const teams = teamLabels(s),
-    order = flipped ? [1, 0] : [0, 1];
+  const teams = teamLabels(s);
   const [ids, select] = useState(
     previous?.ids ??
       [0, 1, 2, 3].filter(
@@ -139,6 +142,12 @@ export function Live({
     [kind, outcome] = useState(-1),
     [zone, area] = useState(-1),
     [big, expand] = useState(false);
+  const [edit, editing] = useState(false),
+    [special, filterSpecial] = useState(""),
+    [timeline, toggle] = useState(false),
+    [game, setGame] = useState(""),
+    [index, seek] = useState(0),
+    [playing, play] = useState(false);
   const paired = valid && team;
   const base = hits.filter(
     (h) => ids.includes(h.p) && (zone < 0 || zone === h.z),
@@ -155,7 +164,40 @@ export function Live({
           : h.set === period),
   );
   const filter = (h: Hit) => kind < 0 || kind === h.c;
-  const visible = pool.filter(filter);
+  const visible = pool
+    .filter(filter)
+    .filter((h) =>
+      special === "kp" ? h.killer : special === "link" ? h.mate != null : true,
+    );
+  const gameKey = (h: Hit) =>
+    "S" + (h.set + 1) + " · " + (isTieBreak(s.fmt) ? "P" : "G") + (h.game + 1);
+  const sequence = visible.filter((h) => !game || gameKey(h) === game);
+  const cursor = Math.min(index, sequence.length - 1);
+  const current = timeline ? sequence[cursor] : undefined;
+  const shownFlip = current ? !!((current.change ?? 0) % 2) : flipped,
+    order = shownFlip ? [1, 0] : [0, 1],
+    shownScore = current?.before ?? score;
+  useEffect(() => {
+    play(false);
+    seek(0);
+    setGame("");
+  }, [period, kind, zone, special, ids, timeline]);
+  useEffect(() => {
+    if (!playing) return;
+    if (cursor >= sequence.length - 1) {
+      play(false);
+      return;
+    }
+    const timer = setTimeout(() => seek(cursor + 1), 1100);
+    return () => clearTimeout(timer);
+  }, [playing, cursor, sequence.length]);
+  const [feedback, notify] = useState("");
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => notify(""), 1800);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   const selected = new Set(visible);
   const rows = all
     .filter(
@@ -284,7 +326,12 @@ export function Live({
         </div>
         <div>
           <Time {...state} />
-          <button onClick={() => choose(true)}>
+          <button
+            onClick={() => {
+              play(false);
+              choose(true);
+            }}
+          >
             <UsersRound size={20} /> Giocatori · {ids.length}
           </button>
         </div>
@@ -295,9 +342,11 @@ export function Live({
             <i className={"dot t" + order[0]} />
             {teams[order[0]]}
           </b>
-          <strong>{score[order[0]]}</strong>
-          <small>Set {sets.length + Number(!over)}</small>
-          <strong>{score[order[1]]}</strong>
+          <strong>{shownScore[order[0]]}</strong>
+          <small>
+            Set {current ? current.set + 1 : sets.length + Number(!over)}
+          </small>
+          <strong>{shownScore[order[1]]}</strong>
           <b>
             {teams[order[1]]} <i className={"dot t" + order[1]} />
           </b>
@@ -333,16 +382,142 @@ export function Live({
               {big ? <Minimize2 /> : <Maximize2 />}
             </button>
           </div>
+          <div className="liveTools">
+            <button
+              aria-pressed={special === "kp"}
+              onClick={() => filterSpecial(special === "kp" ? "" : "kp")}
+            >
+              Killer Point · {exchanges(pool.filter((h) => h.killer))}
+            </button>
+            <button
+              aria-pressed={special === "link"}
+              onClick={() => filterSpecial(special === "link" ? "" : "link")}
+            >
+              Collegati · {exchanges(pool.filter((h) => h.mate != null))}
+            </button>
+            <button
+              aria-pressed={timeline}
+              onClick={() => {
+                editing(false);
+                toggle(!timeline);
+              }}
+            >
+              Cronologia
+            </button>
+            <button
+              aria-pressed={edit}
+              onClick={() => {
+                toggle(false);
+                editing(!edit);
+              }}
+            >
+              {edit ? "Fine modifica" : "Collega"}
+            </button>
+          </div>
+          {edit && (
+            <p className="liveHelp">
+              {feedback ||
+                "Trascina tra due pallini avversari dello stesso game. Tocca un pallino collegato per scollegarlo."}
+            </p>
+          )}
+          {timeline && (
+            <div className="playControls">
+              <select
+                aria-label="Game della cronologia"
+                value={game}
+                onChange={(e) => {
+                  setGame(e.target.value);
+                  seek(0);
+                  play(false);
+                }}
+              >
+                <option value="">Tutti i game</option>
+                {[...new Set(visible.map(gameKey))].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+              <button
+                disabled={!sequence.length}
+                onClick={() => {
+                  if (!playing && cursor === sequence.length - 1) seek(0);
+                  play(!playing);
+                }}
+              >
+                {playing ? "Pausa" : "Riproduci"}
+              </button>
+              <input
+                aria-label="Evento"
+                type="range"
+                min="0"
+                max={Math.max(0, sequence.length - 1)}
+                value={Math.max(0, cursor)}
+                onChange={(e) => {
+                  play(false);
+                  seek(+e.target.value);
+                }}
+              />
+              <b>
+                {cursor + 1}/{sequence.length}
+              </b>
+            </div>
+          )}
           <EventCourt
-            key={[zone, kind, period].join()}
+            key={[zone, kind, period, special, edit, game].join()}
             s={s}
-            hits={visible}
-            flip={flipped}
+            link={
+              edit
+                ? (a) => {
+                    linkAction(a);
+                    notify(
+                      a.type === "link"
+                        ? "Eventi collegati"
+                        : "Eventi scollegati",
+                    );
+                  }
+                : undefined
+            }
+            hits={timeline ? sequence.slice(0, cursor + 1) : visible}
+            highlight={current}
+            inspect={
+              timeline
+                ? (h) => {
+                    play(false);
+                    seek(sequence.indexOf(h));
+                  }
+                : undefined
+            }
+            flip={shownFlip}
             live
           />
           <div className="bottomLegend">{legend}</div>
         </div>
         <div className="liveSide">
+          {timeline && (
+            <section className="liveCard timeline">
+              {current && <Moment s={s} h={current} />}
+              <div className="sequence">
+                {sequence.map((h, i) => (
+                  <button
+                    key={h.id}
+                    aria-pressed={cursor === i}
+                    ref={(el) => {
+                      if (el && cursor === i)
+                        el.parentElement!.scrollTop = el.offsetTop - 56;
+                    }}
+                    onClick={() => {
+                      play(false);
+                      seek(i);
+                    }}
+                  >
+                    <i className="dot" style={{ background: dotColor(h) }} />
+                    {gameKey(h)} ·{" "}
+                    {h.elapsed == null ? "–" : duration(h.elapsed)} ·{" "}
+                    {player(s, h.p)} · {h.shot || "Evento"}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <div className="sideLegend">{legend}</div>
           <div className="liveRow">
             <h2>{paired ? "Squadre" : "Giocatori"}</h2>

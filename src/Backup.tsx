@@ -23,6 +23,7 @@ function readBackup(raw: string): Backup {
       int(b.saved, 8640000000000000),
   );
   const s = b.data;
+  if (s.report.special === undefined) s.report.special = true;
   if (s.teamNames === undefined) s.teamNames = initial.teamNames;
   valid(
     Array.isArray(s.teamNames) &&
@@ -71,7 +72,8 @@ function readBackup(raw: string): Backup {
       ),
   );
   valid(Array.isArray(s.actions));
-  let count = 0;
+  let count = 0,
+    serial = 0;
   const games = [0, 0];
   for (const a of s.actions) {
     switch (a.type) {
@@ -93,6 +95,14 @@ function readBackup(raw: string): Backup {
         games[a.team] += a.type === "game" ? 1 : -1;
         valid(games[a.team] >= 0);
         break;
+      case "link":
+        valid(
+          int(a.to, serial - 1) && int(a.from, serial - 1) && a.to !== a.from,
+        );
+        break;
+      case "unlink":
+        valid(int(a.from, serial - 1));
+        break;
       case "remove":
         valid(int(a.index, count - 1));
         count--;
@@ -100,10 +110,14 @@ function readBackup(raw: string): Backup {
       case "hit":
       case "edit": {
         if (a.type === "edit") valid(int(a.index, count - 1));
-        else count++;
+        else {
+          count++;
+          serial++;
+        }
         const h = a.hit;
         valid(
-          Number.isFinite(h.x) &&
+          (h.killer === undefined || typeof h.killer === "boolean") &&
+            Number.isFinite(h.x) &&
             h.x >= 0 &&
             h.x <= 10 &&
             Number.isFinite(h.y) &&

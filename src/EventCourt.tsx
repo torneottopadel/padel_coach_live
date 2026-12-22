@@ -1,21 +1,38 @@
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { colors, point, player, zones, type State, type Hit } from "./model";
-import { duration } from "./SetClock";
+import { Moment, useLinkDrag, type LinkEdit } from "./Links";
+import { dotColor, replay } from "./model";
 
 export function EventCourt({
   s,
   hits,
   flip = false,
   live = false,
+  link,
+  highlight,
+  inspect,
 }: {
   s: State;
   hits: Hit[];
   flip?: boolean;
   live?: boolean;
+  link?: LinkEdit;
+  highlight?: Hit;
+  inspect?: (h: Hit) => void;
 }) {
   const horizontal = !!s.orientation;
-  const [detail, show] = useState<Hit[]>([]);
+  const [details, show] = useState<Hit[]>([]);
+  const detail = details.flatMap((h) => hits.filter((a) => a.id === h.id));
+  const chosen = detail[0] ?? highlight;
+  const partner =
+    chosen?.mate == null
+      ? undefined
+      : replay(s).hits.find((h) => h.id === chosen.mate);
+  const linking = useLinkDrag(hits, horizontal, flip, link);
+  const from = chosen && point(chosen, horizontal, flip),
+    to = partner && point(partner, horizontal, flip);
+
   const [zoom, move] = useState({ k: 1, x: 0, y: 0 });
   const touch = useRef(new Map<number, number[]>());
   const drag = useRef(false),
@@ -61,12 +78,20 @@ export function EventCourt({
       <div
         className="surface"
         onPointerDown={(e) => {
+          if (link) {
+            linking.down(e);
+            return;
+          }
           if (!touch.current.size) drag.current = false;
           touch.current.set(e.pointerId, [e.clientX, e.clientY]);
           if (touch.current.size > 1 || zoom.k > 1)
             e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
+          if (link) {
+            linking.move(e);
+            return;
+          }
           const pts = touch.current,
             old = pts.get(e.pointerId);
           if (!old) return;
@@ -91,8 +116,15 @@ export function EventCourt({
             };
           });
         }}
-        onPointerCancel={(e) => touch.current.delete(e.pointerId)}
+        onPointerCancel={(e) => {
+          touch.current.delete(e.pointerId);
+          linking.cancel();
+        }}
         onPointerUp={(e) => {
+          if (link && linking.up(e)) {
+            show([]);
+            return;
+          }
           touch.current.delete(e.pointerId);
           if (drag.current) return;
           if (Date.now() - last.current < 300) {
@@ -109,11 +141,11 @@ export function EventCourt({
               r.top + (y * r.height) / 100 - e.clientY,
             );
           };
-          show(
-            hits
-              .filter((h) => distance(h) < 19)
-              .sort((a, b) => distance(a) - distance(b)),
-          );
+          const nearby = hits
+            .filter((h) => distance(h) < 19)
+            .sort((a, b) => distance(a) - distance(b));
+          show(nearby);
+          if (nearby[0]) inspect?.(nearby[0]);
         }}
       >
         <div
@@ -175,14 +207,32 @@ export function EventCourt({
               <path d="M0 100H100" stroke="white" strokeWidth=".95" />
             </g>
           </svg>
+          {from && to && (
+            <svg className="linkOverlay">
+              <line
+                x1={from[0] + "%"}
+                y1={from[1] + "%"}
+                x2={to[0] + "%"}
+                y2={to[1] + "%"}
+                stroke="white"
+                strokeWidth="2"
+                strokeDasharray="5 4"
+              />
+            </svg>
+          )}
           {hits.map((h, i) => {
             const [left, top] = point(h, horizontal, flip);
             return (
               <i
                 key={i}
-                className="eventDot"
+                className={
+                  "eventDot" +
+                  (chosen && (chosen.id === h.id || chosen.mate === h.id)
+                    ? " selectedDot"
+                    : "")
+                }
                 style={{
-                  background: colors[h.c],
+                  background: dotColor(h),
                   left: left + "%",
                   top: top + "%",
                   transform:
@@ -192,6 +242,7 @@ export function EventCourt({
             );
           })}
         </div>
+        {linking.overlay}
       </div>
       {labels(1)}
       {detail.length > 0 && (
@@ -199,20 +250,37 @@ export function EventCourt({
           <button aria-label="Chiudi dettaglio" onClick={() => show([])}>
             <X size={19} />
           </button>
-          {detail.map((h, i) => (
-            <div key={i}>
-              <strong>
-                <i className="dot" style={{ background: colors[h.c] }} />
-                {player(s, h.p)}
-              </strong>
-              <p>
-                {h.shot || "Solo evento"} · {zones[h.z]}
-              </p>
-              <small>
-                {["Vincente", "Forzato", "Non forzato"][h.c]} · Set {h.set + 1}{" "}
-                · {s.fmt === 4 || s.fmt === 5 ? "Punto" : "Game"} {h.game + 1}
-                {h.elapsed != null ? " · " + duration(h.elapsed) : ""}
-              </small>
+          {detail.map((h) => (
+            <div key={h.id}>
+              <Moment s={s} h={h} />
+              {h.mate != null && h.id === chosen?.id && partner && (
+                <>
+                  <b>Scambio collegato</b>
+                  <Moment s={s} h={partner} />
+                  {link && (
+                    <button
+                      className="unlink"
+                      onClick={() => {
+                        link({ type: "unlink", from: h.id! });
+                        show([]);
+                      }}
+                    >
+                      Scollega eventi
+                    </button>
+                  )}
+                </>
+              )}
+              {detail.length > 1 && h !== chosen && (
+                <button
+                  className="unlink"
+                  onClick={() => {
+                    show([h]);
+                    inspect?.(h);
+                  }}
+                >
+                  Isola evento
+                </button>
+              )}
             </div>
           ))}
         </div>

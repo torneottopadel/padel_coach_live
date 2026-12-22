@@ -1,3 +1,5 @@
+import { useLinkDrag } from "./Links";
+import { dotColor } from "./model";
 import { ShotPicker } from "./ShotPicker";
 import { Insights } from "./PlayerCards";
 import { BackupPanel, saveActivity } from "./Backup";
@@ -213,8 +215,20 @@ function App({ start }: { start: State }) {
     update({ actions: [...s.actions, a] });
     open("");
   }
-  function record(c: number, name = "") {
-    const hit = { ...pending!, c, shot: name };
+  function linkAction(a: Action) {
+    update({ actions: [...s.actions, a] });
+    if (s.haptic) navigator.vibrate?.(22);
+    toast(a.type === "link" ? "Eventi collegati" : "Eventi scollegati");
+  }
+  const linking = useLinkDrag(
+    visible.map((m) => m.h),
+    horizontal,
+    flipped,
+    pausedAt === null ? linkAction : undefined,
+  );
+  function record(c: number, name = "", killer = !!pending?.killer) {
+    const { x, y, p, z, game, set, elapsed } = pending!;
+    const hit = { x, y, p, z, game, set, elapsed, c, shot: name, killer };
     add(
       editing < 0
         ? { type: "hit", hit }
@@ -499,7 +513,17 @@ function App({ start }: { start: State }) {
       </section>
       <div className="stage">
         <div className={horizontal ? "wrap horizontal" : "wrap"}>
-          <button className="court" aria-label="Campo" onClick={tap}>
+          <button
+            className="court"
+            aria-label="Campo"
+            onPointerDown={linking.down}
+            onPointerMove={linking.move}
+            onPointerUp={linking.up}
+            onPointerCancel={linking.cancel}
+            onClick={(e) => {
+              if (!linking.blocked.current) tap(e);
+            }}
+          >
             <svg
               viewBox={horizontal ? "0 0 200 100" : "0 0 100 200"}
               preserveAspectRatio="none"
@@ -627,12 +651,13 @@ function App({ start }: { start: State }) {
                       r={radius * (h.c === 2 ? 1.25 : 1)}
                       stroke="white"
                       strokeWidth=".38"
-                      fill={colors[h.c]}
+                      fill={dotColor(h)}
                     />
                   ))}
                 </g>
               </g>
             </svg>
+            {linking.overlay}
           </button>
           {[0, 1, 2, 3].map(label)}
           <button
@@ -733,6 +758,7 @@ function App({ start }: { start: State }) {
           {modal === "live" ? (
             <Live
               s={s}
+              linkAction={linkAction}
               previous={lastSelection}
               save={remember}
               close={() => open("")}
@@ -783,6 +809,7 @@ function App({ start }: { start: State }) {
                       className="dot"
                       style={{ background: colors[pending.c] }}
                     />
+                    {pending.killer ? "Killer Point · " : ""}
                     {pending.shot || "Scegli colpo"}
                     <ChevronDown size={16} />
                   </button>
@@ -796,6 +823,18 @@ function App({ start }: { start: State }) {
                     <Undo2 />
                     Annulla evento
                   </button>
+                  {pending.mate != null && (
+                    <button
+                      className="row"
+                      onClick={() => {
+                        linkAction({ type: "unlink", from: pending.id! });
+                        open("");
+                      }}
+                    >
+                      Scollega ·{" "}
+                      {player(s, hits.find((h) => h.id === pending.mate)!.p)}
+                    </button>
+                  )}
                   {!over && (
                     <button
                       className="row"
@@ -803,6 +842,9 @@ function App({ start }: { start: State }) {
                         edit(-1);
                         pick({
                           ...pending,
+                          killer: false,
+                          mate: undefined,
+                          id: undefined,
                           shot: "",
                           elapsed:
                             startedAt === null
@@ -830,7 +872,7 @@ function App({ start }: { start: State }) {
                       e.currentTarget.setPointerCapture(e.pointerId);
                       held.current = false;
                       hold.current = window.setTimeout(() => {
-                        if (available.length) {
+                        {
                           held.current = true;
                           pick({ ...pending, c });
                           open("shots");
@@ -852,8 +894,7 @@ function App({ start }: { start: State }) {
                 {editing >= 0
                   ? "Tocca per cambiare colore."
                   : "Tocca per registrare."}
-                {available.length > 0 &&
-                  " Tieni premuto per scegliere il colpo."}
+                Tieni premuto per scegliere il colpo.
               </p>
             </>
           )}
@@ -867,8 +908,12 @@ function App({ start }: { start: State }) {
                 names={available
                   .map((v) => v.n)
                   .sort((a, b) => a.localeCompare(b, "it"))}
+                all={s.shots
+                  .filter((v) => !service(v.n) || pending.z === 2)
+                  .map((v) => v.n)}
+                killer={pending.killer}
                 previous={pending.shot}
-                confirm={(shot) => record(pending.c, shot)}
+                confirm={(shot, killer) => record(pending.c, shot, killer)}
               />
             </>
           )}
@@ -1154,6 +1199,7 @@ function App({ start }: { start: State }) {
                     onSubmit={(e) => {
                       e.preventDefault();
                       const n = custom.trim();
+                      if (n.toLowerCase() === "killer point") return;
                       if (
                         n &&
                         !s.shots.some(
@@ -1317,6 +1363,16 @@ function App({ start }: { start: State }) {
               </p>
               <fieldset disabled={busy}>
                 <legend>Contenuto PDF</legend>
+                <button
+                  type="button"
+                  onClick={() => update({ report: { ...initial.report } })}
+                >
+                  Report essenziale
+                </button>
+                <p>
+                  Una pagina di coaching e una scheda per squadra e giocatore.
+                  Note e cronologia sono appendici facoltative.
+                </p>
                 {Object.entries(sections).map(([k, n]) => (
                   <label key={k}>
                     <input

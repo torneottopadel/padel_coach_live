@@ -1,6 +1,6 @@
 import { EventCourt } from "./EventCourt";
 import { useState, useMemo } from "react";
-import { replay, player, zones, type State, type Hit } from "./model";
+import { colors, replay, player, zones, type State, type Hit } from "./model";
 import { series, observations, type Period, counts } from "./insights";
 import { chart } from "./chart";
 function Card({
@@ -126,15 +126,64 @@ export function Insights({
           ))}
         </select>
       </div>
-      {chosen.map((i) => (
-        <Card
-          key={i + "-" + unit + "-" + zone}
-          s={s}
-          i={i}
-          unit={unit}
-          a={a.filter((h) => h.p === i)}
-        />
-      ))}
+      {chosen.length === 2 ? (
+        <div className="versus">
+          {chosen.map((i) => {
+            const list = a.filter((h) => h.p === i);
+            return (
+              <section key={i}>
+                <h3>
+                  {player(s, i)} · {list.length} eventi
+                </h3>
+                <EventCourt s={s} hits={list} flip={replay(s).flipped} />
+                {["Totale", ...zones].map((n, j) => (
+                  <div className="vsRow" key={j}>
+                    <span>{n}</span>
+                    <div>
+                      {counts(list.filter((h) => !j || h.z === j - 1)).map(
+                        (v, c) => (
+                          <b key={c}>
+                            <i
+                              className="dot"
+                              style={{ background: colors[c] }}
+                            />
+                            {v}
+                          </b>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {unit === "10 minuti" && (
+                  <p>
+                    Esclusi {list.filter((h) => h.elapsed == null).length}{" "}
+                    eventi senza orario.
+                  </p>
+                )}
+                <details>
+                  <summary>Andamento</summary>
+                  {series(s, list, unit).map((r, j) => (
+                    <p key={j}>
+                      {r.label} ·{" "}
+                      {r.hits.length ? counts(r.hits).join(" / ") : "–"}
+                    </p>
+                  ))}
+                </details>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        chosen.map((i) => (
+          <Card
+            key={i + "-" + unit + "-" + zone}
+            s={s}
+            i={i}
+            unit={unit}
+            a={a.filter((h) => h.p === i)}
+          />
+        ))
+      )}
       <p>
         Solo eventi annotati. Il giallo include le note. Tocca un pallino per
         vedere i dettagli. I vuoti indicano periodi senza dati.

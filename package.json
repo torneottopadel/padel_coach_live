@@ -1,10 +1,10 @@
 {
   "name": "padel-coach",
-  "version": "0.17.0-beta",
+  "version": "0.18.0-beta",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test analysis.test.mjs && node smoke.mjs",
+    "test": "node --test analysis.test.mjs coaching.test.mjs && node smoke.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
