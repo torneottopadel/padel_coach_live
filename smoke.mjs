@@ -51,8 +51,8 @@ try {
   await button("Aggiungi game a Away").tap();
   await button("Sottrai game a Home").tap();
   assert.deepEqual(await p.locator(".team strong").allTextContents(), [
-    "0",
     "1",
+    "0",
   ]);
   assert.ok(await button("Sottrai game a Home").isDisabled());
   assert.equal(await p.locator(".markers circle").count(), 2);
@@ -75,9 +75,12 @@ try {
   await button("Avvia prossimo set").waitFor();
   await p.reload();
   assert.equal(await button("Avvia prossimo set").innerText(), stopped);
-  await button("Report").tap();
+  await button("Report PDF").tap();
   await button("No, non salvare").tap();
-  assert.equal(await p.locator(".map circle").count(), 2);
+  assert.equal(
+    await p.locator("dialog.report > article > .eventCourt .eventDot").count(),
+    2,
+  );
   const download = p.waitForEvent("download");
   await button("Salva PDF").tap();
   await (await download).saveAs("/tmp/padel-test.pdf");
@@ -91,11 +94,18 @@ try {
   await p.screenshot({ path: "/tmp/padel-settings.png" });
   await p.setViewportSize({ width: 1180, height: 820 });
   await button("Campo").last().tap();
+  assert.ok(await p.getByLabel("Orientamento").isDisabled());
+  await button("Partita").tap();
+  await button("Nuova partita").tap();
+  await button("Mantieni i nomi").tap();
+  await button("Impostazioni").tap();
+  await button("Campo").last().tap();
   await p.getByLabel("Orientamento").selectOption("1");
   await button("Partita").tap();
   await p.getByLabel("Lati da registrare").selectOption("0");
   await button("Chiudi").tap();
   await p.reload();
+  await button("Cambio campo").tap();
   const court = button("Campo");
   const box = await court.boundingBox();
   assert.ok(box.width > box.height);
@@ -149,9 +159,12 @@ try {
   await p.getByLabel("Mostra").selectOption("4");
   await button("Chiudi").tap();
   assert.equal(await p.locator(".markers circle").count(), 0);
-  await button("Report").tap();
+  await button("Report PDF").tap();
   await button("No, non salvare").tap();
-  assert.equal(await p.locator(".map circle").count(), 8);
+  assert.equal(
+    await p.locator("dialog.report > article > .eventCourt .eventDot").count(),
+    6,
+  );
   for (const el of await p
     .locator("fieldset input:checked")
     .all()
@@ -166,7 +179,7 @@ try {
   await button("Analisi IA").tap();
   await p.getByLabel("Chiave API OpenAI").fill("sk-TEST_DUMMY_VALUE");
   await button("Chiudi").tap();
-  await button("Report").tap();
+  await button("Report PDF").tap();
   await button("No, non salvare").tap();
   await p.getByLabel("Suggerimenti tecnici").check();
   const fallback = p.waitForEvent("download");

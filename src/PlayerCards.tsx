@@ -1,5 +1,6 @@
+import { EventCourt } from "./EventCourt";
 import { useState, useMemo } from "react";
-import { player, zones, type State, type Hit } from "./model";
+import { replay, player, zones, type State, type Hit } from "./model";
 import { series, observations, type Period, counts } from "./insights";
 import { chart } from "./chart";
 function Card({
@@ -27,6 +28,7 @@ function Card({
         <p>Nessun evento annotato per questa selezione.</p>
       ) : (
         <>
+          <EventCourt s={s} hits={a} flip={replay(s).flipped} />
           <img
             src={src}
             alt={"Vincenti, forzati e non forzati: " + counts(a).join(", ")}
@@ -134,9 +136,8 @@ export function Insights({
         />
       ))}
       <p>
-        Solo eventi annotati. Il giallo include le note. La mappa mostra dove si
-        concentrano gli errori, con la rete in basso. I vuoti indicano periodi
-        senza dati.
+        Solo eventi annotati. Il giallo include le note. Tocca un pallino per
+        vedere i dettagli. I vuoti indicano periodi senza dati.
       </p>
       <button
         className="quick"

@@ -1,0 +1,521 @@
+dialog.live {
+  width: min(460px, 94vw);
+  max-width: 100vw;
+}
+dialog.live:has(.livePage) {
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  background: var(--bg);
+  overscroll-behavior: contain;
+}
+dialog.live article {
+  padding: 0;
+}
+.liveChoice {
+  padding: 22px;
+}
+.liveRow,
+.liveTop > div,
+.liveTime,
+.livePeople,
+.liveSegments,
+.liveLegend,
+.liveTip b,
+.courtNames {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.liveRow,
+.courtNames,
+.livePeople {
+  justify-content: space-between;
+}
+.live h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+}
+.liveChoice p {
+  color: var(--sub);
+}
+.liveChoice section > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 9px 0 17px;
+}
+.liveChoice section button,
+.liveLegend button {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.liveChoice section button {
+  min-height: 49px;
+  justify-content: space-between;
+}
+.liveChoice section [aria-pressed="true"],
+.liveLegend [aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.liveChoice .primary {
+  width: 100%;
+  margin-top: 18px;
+  min-height: 50px;
+}
+.liveSegments {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--panel);
+  gap: 2px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.liveChoice .liveSegments {
+  margin-top: 10px;
+  background: var(--bg);
+}
+.liveSegments button {
+  flex: 1;
+  min-height: 36px;
+  font-size: 14px;
+  border-radius: 10px;
+  white-space: nowrap;
+  color: var(--sub);
+}
+.liveSegments button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--sub) 24%, var(--panel));
+  color: var(--ink);
+}
+.liveTop {
+  padding: 0 26px;
+  height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+.liveTop h2 {
+  font-size: 26px;
+}
+.liveTop button,
+.liveBoard > .liveRow > button,
+.liveChoice .liveRow button {
+  background: var(--panel);
+  border-radius: 24px;
+  min-width: 44px;
+  padding: 0 12px;
+}
+.liveTop i {
+  width: 10px;
+  height: 10px;
+  border-radius: 100%;
+  background: #21d887;
+  box-shadow: 0 0 0 5px #21d88719;
+  margin: 0 6px;
+}
+.liveTime {
+  margin-right: 12px;
+}
+.liveLayout {
+  display: grid;
+  max-width: 1450px;
+  margin: auto;
+  padding: 20px 26px 4px;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 20px 24px;
+  align-items: start;
+}
+.liveScore {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
+  align-items: center;
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 0 22px;
+  gap: 16px;
+  height: 76px;
+}
+.liveScore strong {
+  font-size: 36px;
+}
+.liveScore b {
+  font-size: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liveScore b:last-child {
+  text-align: right;
+}
+.liveScore small {
+  background: var(--soft);
+  color: var(--accent);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.liveBoard {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+}
+.liveSide {
+  grid-column: 2;
+  grid-row: 1/3;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.liveSide select {
+  color: var(--accent);
+  font-size: 14px;
+  padding: 5px;
+}
+.liveSide .liveRow > span {
+  white-space: nowrap;
+  color: var(--sub);
+  font-size: 14px;
+}
+.liveCard,
+.liveTip {
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 17px 18px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.liveBar {
+  display: grid;
+  grid-template-columns: 84px 1fr repeat(3, 19px);
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.liveBar div {
+  display: flex;
+  height: 9px;
+  overflow: hidden;
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--line);
+}
+.liveBar b {
+  text-align: right;
+}
+.livePeople,
+.comparison {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.livePeople b {
+  color: var(--ink);
+}
+.liveTip {
+  background: var(--soft);
+  line-height: 1.4;
+  padding: 14px 18px;
+}
+.liveTip b {
+  color: var(--accent);
+  margin-bottom: 5px;
+}
+.liveCard svg {
+  height: 94px;
+  margin-top: 8px;
+  display: block;
+}
+.liveCard text {
+  font-size: 11px;
+  fill: var(--sub);
+}
+.liveLegend {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.liveLegend button {
+  gap: 5px;
+  min-height: 42px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-radius: 22px;
+  background: var(--panel);
+}
+.liveLegend i {
+  margin: 0;
+}
+.sideLegend {
+  display: none;
+}
+.eventCourt {
+  position: relative;
+  margin: auto;
+  max-width: 100%;
+  width: 100%;
+  font-size: 16px;
+}
+.eventCourt.tall {
+  width: min(100%, 290px);
+}
+.tallLive .eventCourt {
+  width: min(100%, calc((100dvh - 376px) / 2));
+}
+.courtNames {
+  height: 49px;
+  padding: 0 5%;
+  font-weight: 600;
+}
+.courtNames span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.surface {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 2;
+  background: var(--court);
+  box-shadow: 0 0 0 4px #223a53;
+  border-radius: 4px;
+  border: 2px solid white;
+  touch-action: none;
+  cursor: pointer;
+}
+.tall .surface {
+  aspect-ratio: 0.5;
+}
+.plane,
+.plane svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.plane {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.eventDot {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 5px #002d68aa;
+  border-radius: 50%;
+}
+.expandedCourt .eventDot {
+  width: 18px;
+  height: 18px;
+}
+.eventDetail {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 15px 40px #00112c70;
+  border-radius: 18px;
+  width: min(290px, 96%);
+  max-height: 95%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.eventDetail button {
+  float: right;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+}
+.eventDetail > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.eventDetail p {
+  margin: 5px 0;
+  color: var(--ink);
+}
+@media (orientation: portrait) {
+  .liveLayout {
+    padding: 20px 20px 0;
+    grid-template-columns: minmax(0, 1fr) 317px;
+    gap: 18px;
+  }
+  .liveScore {
+    grid-row: 1;
+    grid-column: 1/-1;
+  }
+  .liveSide {
+    grid-row: 2;
+  }
+  .tallLive .liveSegments button {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .tallLive .sideLegend {
+    display: block;
+  }
+  .tallLive .bottomLegend {
+    display: none;
+  }
+  .sideLegend .liveLegend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 0;
+  }
+  .wideLive .liveLayout {
+    display: block;
+  }
+  .wideLive .liveBoard {
+    margin: 16px 0;
+  }
+  .wideLive .liveSide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wideLive .liveSide > .liveRow,
+  .wideLive .liveTip {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 740px), (max-height: 580px) {
+  .liveLayout {
+    display: block;
+    padding: 10px;
+  }
+  .liveTop {
+    height: 58px;
+    padding: 0 8px;
+  }
+  .liveTime,
+  .liveTop i {
+    display: none;
+  }
+  .liveTop h2 {
+    font-size: 18px;
+  }
+  .liveScore {
+    padding: 0 8px;
+    height: 56px;
+    gap: 6px;
+  }
+  .liveScore b {
+    font-size: 15px;
+  }
+  .liveScore strong {
+    font-size: 24px;
+  }
+  .liveBoard {
+    margin: 12px 0;
+  }
+  .livePage.tallLive .eventCourt {
+    width: min(100%, max(212px, calc((100dvh - 295px) / 2)));
+  }
+  .livePage .liveLayout .liveSide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.zoomed .liveSide,
+.zoomed .liveScore,
+.zoomed .liveLegend {
+  display: none;
+}
+.zoomed .liveLayout {
+  display: block;
+}
+.zoomed.tallLive .eventCourt {
+  width: min(100%, max(240px, calc((100dvh - 252px) / 2)));
+}
+.zoomed.wideLive .eventCourt {
+  width: min(100%, max(450px, calc((100dvh - 264px) * 2)));
+}
+.mode .quick {
+  white-space: nowrap;
+}
+.focus .mode {
+  display: flex;
+}
+.focus .mode > button:not(.liveTrigger) {
+  display: none;
+}
+@media (max-width: 600px) {
+  .mode > button:first-child {
+    max-width: 32vw;
+    font-size: 11px;
+  }
+  .mode .quick {
+    padding: 5px 8px;
+  }
+  .mode {
+    gap: 4px;
+  }
+}
+.liveBoard .liveSegments button {
+  flex: 0 0 auto;
+  padding-inline: 12px;
+}
+.livePage .livePeople {
+  background: none;
+  color: var(--sub);
+  padding: 10px 0 0;
+  border-radius: 0;
+  min-height: 28px;
+  margin-bottom: 0;
+  font-weight: 400;
+}
+.livePeople::-webkit-details-marker {
+  display: none;
+}
+.livePeople:after {
+  content: "⌄";
+  color: var(--accent);
+}
+.pairDetails[open] .livePeople:after {
+  content: "⌃";
+}
+.pairDetails > div {
+  margin-top: 12px;
+  line-height: 1.55;
+}
+.pairDetails b {
+  display: inline-block;
+  min-width: 22px;
+  text-align: right;
+}
+.comparison span {
+  display: inline-block;
+  margin: 6px 12px 0 0;
+}
+@media (orientation: portrait) {
+  .tallLive .liveBoard .liveSegments button {
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 700px) and (orientation: landscape) {
+  .mode {
+    flex-flow: row wrap;
+  }
+  .mode > button:first-child {
+    width: 100%;
+    font-size: 11px;
+    min-height: 24px;
+  }
+  .mode .quick {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  .mode > button:first-child {
+    display: none;
+  }
+}

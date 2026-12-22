@@ -2,6 +2,8 @@ import { series, observations, type Period } from "./insights";
 import { chart } from "./chart";
 import { jsPDF } from "jspdf";
 import {
+  point,
+  isTieBreak,
   colors,
   reportPlayers,
   player,
@@ -34,10 +36,18 @@ export async function pdf(
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(image, 0, 0);
   const logo = canvas.toDataURL("image/png");
-  const doc = new jsPDF(),
-    { sets, games, hits, over } = replay(s);
+  const doc = new jsPDF({
+      orientation: s.orientation ? "landscape" : "portrait",
+    }),
+    { sets, games, hits, over, start } = replay(s);
+  const width = doc.internal.pageSize.getWidth(),
+    height = doc.internal.pageSize.getHeight();
   const ids = reportPlayers(s, hits);
-  const pages = over ? sets : [...sets, games];
+  const current =
+    games.some(Boolean) ||
+    hits.some((h) => h.set === sets.length) ||
+    start !== null;
+  const pages = over || (sets.length && !current) ? sets : [...sets, games];
   const stamp = new Date().toLocaleDateString("it-IT");
   let y = 0;
   function text(
@@ -56,7 +66,7 @@ export async function pdf(
   }
   function page(title: string) {
     if (y) doc.addPage();
-    doc.setDrawColor("#dcecff").line(14, 32, 196, 32);
+    doc.setDrawColor("#dcecff").line(14, 32, width - 14, 32);
     doc.addImage(logo, "PNG", 14, 5, 68, 0, "brand");
     doc.setFont("helvetica", "bold").setFontSize(15);
     text(
@@ -67,11 +77,11 @@ export async function pdf(
       true,
       "#102b4b",
     );
-    text(stamp, 172, 12, 9, false, "#102b4b");
+    text(stamp, width - 38, 12, 9, false, "#102b4b");
     text(
       "Osservazioni selettive   /   " + doc.getNumberOfPages(),
       14,
-      289,
+      height - 8,
       9,
       false,
       "#537290",
@@ -79,7 +89,7 @@ export async function pdf(
     y = 40;
   }
   function room(n: number) {
-    if (y + n > 281) page("Analisi · continua");
+    if (y + n > height - 16) page("Analisi · continua");
   }
   function line(t: string, b = false) {
     doc.setFont("helvetica", b ? "bold" : "normal").setFontSize(b ? 12 : 10);
@@ -123,17 +133,103 @@ export async function pdf(
       );
   }
 
+  function court(a: Hit[], personal = false) {
+    const wide = !!s.orientation;
+    const w = wide ? 176 : 68,
+      h = wide ? 88 : 136;
+    room(h + 16);
+    const x = 14,
+      top = y + 2;
+    doc.setFillColor("#126ac1").rect(x, top, w, h, "F").setDrawColor("#ffffff");
+    const edge = (u: number, v: number) =>
+      wide ? [x + w * v, top + h * (1 - u)] : [x + w * u, top + h * v];
+    function stripe(v: number, to: number, color: string) {
+      const [x0, y0] = edge(0, v),
+        [x1, y1] = edge(1, to);
+      doc
+        .setFillColor(color)
+        .rect(
+          Math.min(x0, x1),
+          Math.min(y0, y1),
+          Math.abs(x1 - x0),
+          Math.abs(y1 - y0),
+          "F",
+        );
+    }
+    stripe(s.defense / 20, 1 - s.defense / 20, "#2479c9");
+    stripe(0.5 - s.attack / 20, 0.5 + s.attack / 20, "#3589d8");
+    for (const d of [0.15, 0.5, 0.85]) {
+      const [x0, y0] = edge(0, d),
+        [x1, y1] = edge(1, d);
+      doc.setLineWidth(d === 0.5 ? 0.7 : 0.3).line(x0, y0, x1, y1);
+    }
+    const [l, t] = edge(0.5, 0.15),
+      [r, b] = edge(0.5, 0.85);
+    doc.setLineWidth(0.3).line(l, t, r, b);
+    for (const hit of a) {
+      const [u, v] = point(hit, wide);
+      doc
+        .setFillColor(colors[hit.c])
+        .circle(
+          x + (u * w) / 100,
+          top + (v * h) / 100,
+          wide ? 1.8 : 1.35,
+          "FD",
+        );
+    }
+    const left = x + w + 7;
+    text("Posizioni iniziali", left, top + 6, 11, true);
+    if (!personal) {
+      text(teams[0] + (wide ? " a sinistra" : " in alto"), left, top + 14, 9);
+      text(teams[1] + (wide ? " a destra" : " in basso"), left, top + 21, 9);
+    }
+    ["Vincenti", "Forzati", "Non forzati"].forEach((n, j) => {
+      doc.setFillColor(colors[j]).circle(left + 2, top + 32 + j * 9, 2, "F");
+      text(
+        n + "   " + a.filter((h) => h.c === j).length,
+        left + 8,
+        top + 33 + j * 9,
+      );
+    });
+    if (!personal) {
+      const ids = wide ? [1, 0, 3, 2] : [0, 1, 2, 3];
+      const positions = wide
+        ? [
+            "Sinistra in alto",
+            "Sinistra in basso",
+            "Destra in alto",
+            "Destra in basso",
+          ]
+        : [
+            "Alto a sinistra",
+            "Alto a destra",
+            "Basso a sinistra",
+            "Basso a destra",
+          ];
+      ids.forEach((id, j) => {
+        const label = positions[j] + " · " + player(s, id);
+        doc.setFont("helvetica", "normal").setFontSize(9);
+        text(
+          label,
+          left,
+          top + 62 + j * 7,
+          Math.min(9, (9 * (width - left - 12)) / doc.getTextWidth(label)),
+        );
+      });
+    }
+    y += h + 12;
+  }
   function visual(
     a: Hit[],
     unit: Period,
-    showMap: boolean,
+
     showZones: boolean,
   ) {
     const rows = series(s, a, unit);
     for (let j = 0; j < Math.max(1, rows.length); j += 10) {
       room(123);
       line(player(s, a[0].p).slice(0, 30) + " / " + unit, true);
-      const pic = chart(a, rows.slice(j, j + 10), showMap, showZones);
+      const pic = chart(a, rows.slice(j, j + 10), showZones);
       doc.addImage(pic.toDataURL(), "PNG", 14, y, 182, 106, undefined, "FAST");
       y += 114;
     }
@@ -158,7 +254,8 @@ export async function pdf(
         line("Nessuna annotazione.");
         continue;
       }
-      const rows = visual(a, selection.unit, true, true);
+      court(a, true);
+      const rows = visual(a, selection.unit, true);
       line(
         "Solo eventi annotati. Il giallo include le note. I vuoti indicano periodi senza dati.",
       );
@@ -203,6 +300,19 @@ export async function pdf(
         );
     }
   }
+  if (opt.maps && hits.length) {
+    page("Campo completo");
+    court(hits);
+  }
+  if (opt.teams && opt.zones) {
+    for (const t of [0, 1]) {
+      const teamHits = hits.filter((h) => h.p >> 1 === t);
+      if (!teamHits.length) continue;
+      room(52);
+      head(teams[t] + " · Zone");
+      groups(teamHits, (h) => zones[h.z]);
+    }
+  }
   if (opt.sets) {
     head("Per set");
     pages.forEach((_, i) =>
@@ -235,7 +345,7 @@ export async function pdf(
         line(seq.join("   /   "));
         line(
           "Serie massima " +
-            (s.fmt >= 4 ? "punti" : "game") +
+            (isTieBreak(s.fmt) ? "punti" : "game") +
             " consecutivi: " +
             teams[0] +
             " " +
@@ -279,7 +389,7 @@ export async function pdf(
           1 +
           ". Set " +
           (h.set + 1) +
-          (s.fmt < 4 ? " · Game " + (h.game + 1) : "") +
+          (!isTieBreak(s.fmt) ? " · Game " + (h.game + 1) : "") +
           " · " +
           player(s, h.p) +
           " · " +
@@ -302,29 +412,11 @@ export async function pdf(
     const tips = opt.advice;
     if (!opt.individual && !opt.maps && !tips) continue;
     page(teams[Math.floor(i / 2)] + "  /  " + player(s, i).slice(0, 32));
-    if (opt.maps) {
-      doc
-        .setFillColor("#136bb5")
-        .rect(14, 38, 55, 110, "F")
-        .setDrawColor("#ffffff");
-      for (const d of [30.5, 100, 169.5])
-        doc.line(14, 38 + d * 0.55, 69, 38 + d * 0.55);
-      doc.line(41.5, 55, 41.5, 131);
-      for (const h of a)
-        doc
-          .setFillColor(colors[h.c])
-          .circle(14 + h.x * 5.5, 38 + h.y * 5.5, h.c === 2 ? 1.35 : 1, "FD");
-      text("Posizioni iniziali · " + teams[0] + " in alto", 77, 45, 11, true);
-      ["Vincenti", "Errori forzati", "Errori non forzati"].forEach((n, j) => {
-        doc.setFillColor(colors[j]).circle(79, 57 + j * 9, 2, "F");
-        text(n + "   " + a.filter((h) => h.c === j).length, 85, 58 + j * 9);
-      });
-      y = 154;
-    }
+    if (opt.maps) court(a);
     if (opt.individual) {
-      visual(a, "Game", opt.maps, opt.zones);
+      visual(a, "Game", opt.zones);
       if (opt.sets && new Set(a.map((h) => h.set)).size > 1)
-        visual(a, "Set", false, opt.zones);
+        visual(a, "Set", opt.zones);
     }
     if (tips) {
       room(28);

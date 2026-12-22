@@ -39,6 +39,10 @@ import {
   type Action,
 } from "./model";
 import "./style.css";
+import "./live.css";
+import { Live, type Selection } from "./Live";
+import { EventCourt } from "./EventCourt";
+import { loadSession, isTieBreak, service, defaultShot } from "./model";
 const release = version.endsWith("-beta")
   ? "Beta " + version.split(".").slice(0, 2).join(".")
   : version;
@@ -59,9 +63,7 @@ const root = createRoot(document.getElementById("root")!);
 db.table("session")
   .get(1)
   .then((row) =>
-    root.render(
-      <App start={{ ...initial, ...(restorePending() ?? row?.data) }} />,
-    ),
+    root.render(<App start={loadSession(restorePending() ?? row?.data)} />),
   )
   .catch(() =>
     root.render(
@@ -303,7 +305,13 @@ function App({ start }: { start: State }) {
   );
   const [teamIndex, chooseTeam] = useState(0);
   const teams = teamLabels(s);
-  const short = s.fmt >= 4;
+  const short = isTieBreak(s.fmt);
+  const order = flipped ? [1, 0] : [0, 1];
+  const [lastSelection, remember] = useState<Selection>();
+  const locked = s.actions.some((a) =>
+    ["hit", "start", "game", "set"].includes(a.type),
+  );
+  const totalSets = s.fmt === 6 ? sets.length + 1 : s.fmt ? 1 : 3;
   function adjustScore(team: number, subtract = false) {
     if (over || pausedAt !== null || (subtract && !games[team])) return;
     add(subtract ? { type: "subtract", team } : { type: "game", team });
@@ -434,8 +442,8 @@ function App({ start }: { start: State }) {
         )}
       </header>
       <section className="score">
-        {[0, 1].map((t) => (
-          <div key={t} className={"team team" + t}>
+        {order.map((t, position) => (
+          <div key={t} className={"team team" + position}>
             <div className="scoreAdjust">
               <button
                 disabled={over || pausedAt !== null}
@@ -472,11 +480,18 @@ function App({ start }: { start: State }) {
           </div>
         ))}
         <div className="sets">
-          {Array.from({ length: s.fmt ? 1 : 3 }, (_, j) => (
+          {Array.from(
+            { length: Math.min(3, totalSets) },
+            (_, i) => totalSets - Math.min(3, totalSets) + i,
+          ).map((j) => (
             <div key={j} className={j === sets.length ? "active" : ""}>
               <small>{short ? "Punti" : "Set " + (j + 1)}</small>
               <b>
-                {sets[j]?.join(" – ") ?? (j === sets.length ? "In corso" : "–")}
+                {sets[j]
+                  ? order.map((t) => sets[j][t]).join(" – ")
+                  : j === sets.length
+                    ? "In corso"
+                    : "–"}
               </b>
             </div>
           ))}
@@ -648,6 +663,9 @@ function App({ start }: { start: State }) {
         <button className="quick" onClick={() => open("insights")}>
           Scheda
         </button>
+        <button className="quick liveTrigger" onClick={() => open("live")}>
+          Report Live
+        </button>
       </div>
       <footer>
         <button
@@ -692,7 +710,7 @@ function App({ start }: { start: State }) {
           }}
         >
           <FileText />
-          Report
+          Report PDF
         </button>
       </footer>
       {error && (
@@ -712,16 +730,25 @@ function App({ start }: { start: State }) {
         className={modal}
       >
         <article>
-          <div className="top">
-            <h2>{title[modal]}</h2>
-            <button
-              disabled={busy}
-              aria-label="Chiudi"
-              onClick={() => open("")}
-            >
-              <X />
-            </button>
-          </div>
+          {modal === "live" ? (
+            <Live
+              s={s}
+              previous={lastSelection}
+              save={remember}
+              close={() => open("")}
+            />
+          ) : (
+            <div className="top">
+              <h2>{title[modal]}</h2>
+              <button
+                disabled={busy}
+                aria-label="Chiudi"
+                onClick={() => open("")}
+              >
+                <X />
+              </button>
+            </div>
+          )}
           {["stop", "beforeReport"].includes(modal) && (
             <>
               <p className="stopQuestion">
@@ -880,30 +907,30 @@ function App({ start }: { start: State }) {
             </form>
           )}
           {modal === "game" &&
-            teams.map((n, t) => (
+            order.map((t) => (
               <button key={t} className="row" onClick={() => adjustScore(t)}>
                 <i className={"dot t" + t} />
-                {n}
+                {teams[t]}
                 <b>
-                  {games[0] + Number(t === 0)} – {games[1] + Number(t === 1)}
+                  {order.map((i) => games[i] + Number(i === t)).join(" – ")}
                 </b>
               </button>
             ))}
           {modal === "set" && (
             <>
               <h2>
-                {teams[0]} {games[0]} – {games[1]} {teams[1]}
+                {teams[order[0]]} {games[order[0]]} – {games[order[1]]}{" "}
+                {teams[order[1]]}
               </h2>
-              {games[0] === games[1] ? (
-                <p>Il risultato è in parità. Registra prima il vincitore.</p>
-              ) : (
-                <button
-                  className="primary"
-                  onClick={() => add({ type: "set", at: Date.now() })}
-                >
-                  Conferma risultato
-                </button>
+              {games[0] === games[1] && (
+                <p>Parità. Nessuna vittoria assegnata.</p>
               )}
+              <button
+                className="primary"
+                onClick={() => add({ type: "set", at: Date.now() })}
+              >
+                Conferma risultato
+              </button>
             </>
           )}
           {modal === "reset" && (
@@ -915,6 +942,7 @@ function App({ start }: { start: State }) {
               <button
                 className="row"
                 onClick={() => {
+                  remember(undefined);
                   update({ notes: "", actions: [] });
                   open("");
                 }}
@@ -924,6 +952,7 @@ function App({ start }: { start: State }) {
               <button
                 className="row danger"
                 onClick={() => {
+                  remember(undefined);
                   update({
                     notes: "",
                     actions: [],
@@ -962,6 +991,7 @@ function App({ start }: { start: State }) {
                 <BackupPanel
                   state={s}
                   restore={(snapshot) => {
+                    remember(undefined);
                     set(snapshot);
                     edit(-1);
                     pick(undefined);
@@ -976,9 +1006,10 @@ function App({ start }: { start: State }) {
                     Lati da registrare
                     <select
                       value={s.observedTeam}
-                      onChange={(e) =>
-                        update({ observedTeam: Number(e.target.value) })
-                      }
+                      onChange={(e) => {
+                        remember(undefined);
+                        update({ observedTeam: Number(e.target.value) });
+                      }}
                     >
                       <option value="-1">Entrambi i lati</option>
                       <option value="0">Solo {teams[0]}</option>
@@ -990,7 +1021,7 @@ function App({ start }: { start: State }) {
                     punteggio resta manuale per entrambe.
                   </p>
                   {setting("Formato", "fmt", formats, !!s.actions.length)}
-                  {!short &&
+                  {s.fmt < 4 &&
                     setting("Spareggio", "rule", rules, !!s.actions.length)}
                   {!!s.actions.length && (
                     <p>Per cambiare formato inizia una nuova partita.</p>
@@ -1002,10 +1033,15 @@ function App({ start }: { start: State }) {
               )}
               {tab === "Campo" && (
                 <>
-                  {setting("Orientamento", "orientation", [
-                    "Verticale",
-                    "Orizzontale",
-                  ])}
+                  {setting(
+                    "Orientamento",
+                    "orientation",
+                    ["Verticale", "Orizzontale"],
+                    locked,
+                  )}
+                  {locked && (
+                    <p>Orientamento fissato per la sessione in corso.</p>
+                  )}
                   {setting("Aspetto", "theme", ["Sistema", "Chiaro", "Scuro"])}
                   {setting("Terreno", "terrain", terrains)}
                   {(["attack", "defense"] as const).map((k, i) => (
@@ -1086,6 +1122,7 @@ function App({ start }: { start: State }) {
                             type="checkbox"
                             aria-label={n + " " + zones[j]}
                             checked={v}
+                            disabled={service(n) && j !== 2}
                             onChange={() =>
                               update({
                                 shots: s.shots.map((a, l) =>
@@ -1124,7 +1161,9 @@ function App({ start }: { start: State }) {
                         )
                       ) {
                         update({
-                          shots: [...s.shots, { n, on: [true, true, true] }],
+                          shots: [...s.shots, defaultShot(n)].sort((a, b) =>
+                            a.n.localeCompare(b.n, "it"),
+                          ),
                         });
                         write("");
                       }
@@ -1271,27 +1310,10 @@ function App({ start }: { start: State }) {
                   ))}
                 </select>
               </div>
-              <svg className="map" viewBox="0 0 100 200">
-                <path
-                  stroke="white"
-                  fill="none"
-                  d="M0 30H100M0 100H100M0 170H100M50 30V170"
-                />
-                {selected.map((h, i) => (
-                  <circle
-                    key={i}
-                    cx={h.x * 10}
-                    cy={h.y * 10}
-                    r="2"
-                    fill={colors[h.c]}
-                    stroke="white"
-                    strokeWidth=".4"
-                  />
-                ))}
-              </svg>
+              <EventCourt s={s} hits={selected} />
               <p>
-                {selected.length} eventi · Campo iniziale, {teams[0]} in alto. I
-                filtri agiscono solo sulla mappa.
+                {selected.length} eventi · Posizioni iniziali. I filtri agiscono
+                solo sulla mappa.
               </p>
               <fieldset disabled={busy}>
                 <legend>Contenuto PDF</legend>

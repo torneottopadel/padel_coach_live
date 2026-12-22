@@ -50,7 +50,7 @@ try {
   await shot("colpi");
   await p.getByRole("option", { name: "Bandeja", exact: true }).tap();
   await button("Conferma").tap();
-  await button("Report").tap();
+  await button("Report PDF").tap();
   await shot("stop");
   await button("No, non salvare").tap();
   const download = p.waitForEvent("download");

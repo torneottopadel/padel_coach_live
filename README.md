@@ -33,3 +33,15 @@ In Impostazioni → File, Salva partita esporta un JSON con nomi, note, eventi, 
 Ripristina da file controlla formato e contenuto prima della conferma. La conferma sostituisce la sessione, senza unire partite diverse. Il tempo trascorso fra esportazione e ripristino non viene aggiunto al cronometro. Il file è in chiaro e va conservato in uno spazio privato.
 
 Per il test offline del ripristino, avvia l'anteprima sulla porta 4173 ed esegui `node backup.test.mjs`. Per il test di migrazione passa a `node check-update.mjs` la cartella dist di una build precedente, ad esempio la Beta 0.6.
+
+## Beta 0.17
+
+Report Live apre la selezione dei giocatori senza fermare il cronometro. La vista di squadra richiede una o due coppie complete. Tocca i nomi sotto le barre per confrontare i compagni. Dal cambio confronta il periodo corrente con quello tra i due cambi precedenti, oppure con l'inizio della partita al primo cambio. Il conteggio dei game vinti rimane quello della squadra anche filtrando gli eventi.
+
+Il campo rispetta l’orientamento scelto prima di avviare la sessione. Le viste live seguono le posizioni correnti. Il PDF conserva le posizioni iniziali. Sui campi interattivi usa due dita per lo zoom, un doppio tocco per ripristinarlo, un tocco per leggere gli eventi vicini.
+
+Allenamento libero accetta un numero libero di set. Una parità non assegna vittorie. Nel formato al meglio dei tre set la partita termina alla seconda vittoria o dopo il terzo set.
+
+Il catalogo base contiene Bandeja, Palla sui piedi, Pallonetto, Servizio, Vibora e Volee. Il servizio offre Primo e Secondo, solo in difesa. Per i salvataggi precedenti si mantengono lo storico degli eventi, le voci personalizzate e le configurazioni di zona modificate compatibili.
+
+Con l’anteprima su localhost:4173 esegui anche `node live.test.mjs`, `node wheel.test.mjs`, `node markers.test.mjs` e `node cards.test.mjs`.

@@ -22,7 +22,7 @@ try {
   await touch();
   await button("Verde").click({ delay: 500 });
   await wheel("Colpo").focus();
-  for (const name of ["Smash", "Smorzata"]) {
+  for (const name of ["Servizio"]) {
     const item = wheel("Colpo").getByRole("option", { name, exact: true });
     await item.evaluate(
       (el) =>
@@ -32,17 +32,14 @@ try {
     await wheel("Colpo")
       .getByRole("option", { name, exact: true, selected: true })
       .waitFor();
-    assert.equal(
-      await wheel("Variante").getByRole("option").count(),
-      name === "Smash" ? 3 : 2,
-    );
+    assert.equal(await wheel("Variante").getByRole("option").count(), 2);
   }
-  await wheel("Variante").getByText("Rovescio").tap();
+  await wheel("Variante").getByText("Secondo").tap();
   await button("Conferma").tap();
   await touch();
-  await p.getByText("Smorzata · Rovescio", { exact: true }).tap();
+  await p.getByText("Servizio · Secondo", { exact: true }).tap();
   await wheel("Variante")
-    .getByRole("option", { name: "Rovescio", selected: true })
+    .getByRole("option", { name: "Secondo", selected: true })
     .waitFor();
   await p.waitForTimeout(300);
   await p.locator("dialog").screenshot({ path: "/tmp/pc16.png" });

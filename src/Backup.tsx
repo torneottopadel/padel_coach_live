@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Download, Upload, Share } from "lucide-react";
-import { initial, teamLabels, replay, type State } from "./model";
+import { loadSession, initial, teamLabels, replay, type State } from "./model";
 
 function valid(condition: unknown): asserts condition {
   if (!condition) throw Error("File non valido");
@@ -44,7 +44,7 @@ function readBackup(raw: string): Backup {
   );
   valid(
     int(s.orientation, 1) &&
-      int(s.fmt, 5) &&
+      int(s.fmt, 6) &&
       int(s.rule, 2) &&
       int(s.terrain, 2) &&
       int(s.theme, 2),
@@ -115,7 +115,7 @@ function readBackup(raw: string): Backup {
             (h.elapsed === undefined ||
               int(h.elapsed, Number.MAX_SAFE_INTEGER)) &&
             text(h.shot, 100) &&
-            int(h.set, 2) &&
+            int(h.set, s.actions.length) &&
             int(h.game, s.actions.length),
         );
         break;
@@ -124,6 +124,7 @@ function readBackup(raw: string): Backup {
         throw Error("Azione sconosciuta");
     }
   }
+  b.data = loadSession(s);
   return b;
 }
 type Picker = (options: {

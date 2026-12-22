@@ -106,7 +106,7 @@ try {
   await btn("Conferma ripristino").tap();
   assert.ok((await btn("Riprendi attività").innerText()).includes(frozen));
   await btn("Riprendi attività").tap();
-  await btn("Report").tap();
+  await btn("Report PDF").tap();
   const reportFile = p.waitForEvent("download");
   await btn("Sì, salva").tap();
   await reportFile;

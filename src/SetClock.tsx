@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Play, Timer, Pause, Square } from "lucide-react";
 
-function duration(ms: number) {
+export function duration(ms: number) {
   const seconds = Math.floor(Math.max(ms, 0) / 1000);
   const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
   if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
