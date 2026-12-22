@@ -15,7 +15,9 @@ export function useDevice(awake: boolean, blocked: boolean) {
     }
   }, [ready, blocked]);
   async function check() {
-    const reg = registration.current;
+    const reg =
+      registration.current ??
+      (await navigator.serviceWorker?.getRegistration().catch(() => undefined));
     if (!navigator.onLine) {
       setStatus("Dispositivo offline. Riprova quando torna la rete.");
       return;
@@ -64,8 +66,10 @@ export function useDevice(awake: boolean, blocked: boolean) {
       current = sw.controller;
     };
     const acknowledge = (event: MessageEvent) => {
-      if (event.data === "padel-upgrade")
+      if (event.data === "padel-upgrade") {
         event.ports[0]?.postMessage("handled");
+        if (current) setReady(true);
+      }
     };
     sw.addEventListener("message", acknowledge);
     sw.addEventListener("controllerchange", changed);
