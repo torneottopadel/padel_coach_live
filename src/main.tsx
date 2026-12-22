@@ -11,6 +11,7 @@ import React, { useLayoutEffect, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
 import {
+  Star,
   Scan,
   Settings,
   FileText,
@@ -87,6 +88,7 @@ function App({ start }: { start: State }) {
     [modal, open] = useState(""),
     [note, tell] = useState(""),
     [error, fail] = useState(false);
+  const [important, arm] = useState(false);
   const [pending, pick] = useState<Hit>(),
     [custom, write] = useState("");
   const [who, filter] = useState(-1),
@@ -136,8 +138,14 @@ function App({ start }: { start: State }) {
   const visible = count ? markers.slice(-count) : [];
   const horizontal = s.orientation === 1;
   const ids = reportPlayers(s, hits);
-  const update = (patch: Partial<State>) =>
+  const update = (patch: Partial<State>) => {
+    if (
+      patch.actions &&
+      (!patch.actions.length || patch.actions.at(-1)?.type === "stop")
+    )
+      arm(false);
     set((old) => ({ ...old, ...patch }));
+  };
   useLayoutEffect(() => {
     let current = true;
     const clear = () => {
@@ -212,6 +220,7 @@ function App({ start }: { start: State }) {
     timer.current = window.setTimeout(() => tell(""), 1700);
   }
   function add(a: Action) {
+    if (["game", "set", "stop", "hit", "subtract"].includes(a.type)) arm(false);
     update({ actions: [...s.actions, a] });
     open("");
   }
@@ -228,7 +237,19 @@ function App({ start }: { start: State }) {
   );
   function record(c: number, name = "", killer = !!pending?.killer) {
     const { x, y, p, z, game, set, elapsed } = pending!;
-    const hit = { x, y, p, z, game, set, elapsed, c, shot: name, killer };
+    const hit = {
+      x,
+      y,
+      p,
+      z,
+      game,
+      set,
+      elapsed,
+      c,
+      shot: name,
+      killer,
+      important: editing < 0 ? important : pending?.important,
+    };
     add(
       editing < 0
         ? { type: "hit", hit }
@@ -511,6 +532,15 @@ function App({ start }: { start: State }) {
           ))}
         </div>
       </section>
+      <button
+        className="importantPoint"
+        aria-pressed={important}
+        disabled={over || pausedAt !== null}
+        onClick={() => arm(!important)}
+      >
+        <Star size={14} fill={important ? "currentColor" : "none"} />
+        Punto importante
+      </button>
       <div className="stage">
         <div className={horizontal ? "wrap horizontal" : "wrap"}>
           <button
@@ -809,7 +839,11 @@ function App({ start }: { start: State }) {
                       className="dot"
                       style={{ background: colors[pending.c] }}
                     />
-                    {pending.killer ? "Killer Point · " : ""}
+                    {pending.killer
+                      ? "Killer Point · "
+                      : pending.important
+                        ? "Punto importante · "
+                        : ""}
                     {pending.shot || "Scegli colpo"}
                     <ChevronDown size={16} />
                   </button>
@@ -1037,6 +1071,7 @@ function App({ start }: { start: State }) {
                   state={s}
                   restore={(snapshot) => {
                     remember(undefined);
+                    arm(false);
                     set(snapshot);
                     edit(-1);
                     pick(undefined);

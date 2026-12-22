@@ -1,15 +1,5 @@
 import { counts, series, type Period } from "./insights";
-import {
-  coaching,
-  groupBy,
-  shotName,
-  opponentPattern,
-  shotProfile,
-  trend,
-  run,
-  focus,
-  byZone,
-} from "./coaching";
+import { coaching, groupBy, shotName, advice, trend, byZone } from "./coaching";
 import { duration } from "./SetClock";
 import { jsPDF } from "jspdf";
 import {
@@ -364,17 +354,20 @@ export async function pdf(
     const tx = wide ? right : m,
       tw = wide ? rw : W,
       ty = wide ? 147 : 221;
-    const intro =
-      opponentPattern(s, a, all) || trend(a) || shotProfile(a) || run(a);
-    const cue = focus(s, a, !team);
-    const extra =
-      opt.special && a.some((h) => h.killer)
-        ? "Killer Point: " +
-          a.filter((h) => h.killer && h.c === 0).length +
-          " vinti e " +
-          a.filter((h) => h.killer && h.c !== 0).length +
-          " persi. "
-        : "";
+    const intro = trend(a);
+    const cue = advice(s, a, all, !team);
+    const decisive = a.filter((h) => h.important || (opt.special && h.killer));
+    const extra = decisive.length
+      ? "Punti importanti" +
+        (opt.special && decisive.some((h) => h.killer)
+          ? " (inclusi Killer Point)"
+          : "") +
+        " · Vinti: " +
+        decisive.filter((h) => !h.c).length +
+        " · Persi: " +
+        decisive.filter((h) => h.c).length +
+        "."
+      : "";
     if (opt.advice) {
       box(tx, ty, tw, F - ty - 9, "#e7f2ff");
       txt("Indicazione tecnica", tx + 4, ty + 7, 10, true, blue);
@@ -510,7 +503,7 @@ export async function pdf(
           zones[h.z],
           shotName(h),
           ["Vincente", "Forzato", "Non forzato"][h.c],
-          h.killer ? "Killer Point" : "",
+          h.killer ? "Killer Point" : h.important ? "Punto importante" : "",
           h.mate != null
             ? "Collegato a " + player(s, all.find((v) => v.id === h.mate)!.p)
             : "",

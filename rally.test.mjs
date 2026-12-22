@@ -35,8 +35,13 @@ try {
     .tap();
   await p.screenshot({ path: "/tmp/pc18-wheel.png" });
   await tap("Conferma");
+  await tap("Punto importante");
   await hit(0.7, 0.82);
   await tap("Rosso");
+  assert.equal(
+    await button("Punto importante").getAttribute("aria-pressed"),
+    "false",
+  );
   const client = await p.context().newCDPSession(p);
   async function drag(markers) {
     const [a, b] = await markers.evaluateAll((els) =>

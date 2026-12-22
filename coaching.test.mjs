@@ -51,6 +51,49 @@ test("Coaching: associazioni esplicite, zone e variazioni a parità di errori", 
       ]),
       "",
     );
+    const { tactics } = await vite.ssrLoadModule("/src/tactics.ts");
+    const { loadSession } = await vite.ssrLoadModule("/src/model.ts");
+    const old = loadSession({ catalogVersion: 2, shots: [] });
+    assert.equal(old.shots[0].n, "Uscita di Parete");
+    assert.deepEqual(loadSession({ ...old, shots: [] }).shots, []);
+    const wall = {
+      ...a[0],
+      mate: undefined,
+      important: true,
+      shot: "Uscita di Parete",
+    };
+    const high = { ...wall, shot: "Víbora" };
+    const describe = (h) => tactics(s, [h], [h], true);
+    assert.match(
+      describe(wall),
+      /Punto importante.*uscita di parete.*pallonetto/,
+    );
+    assert.match(
+      describe(high),
+      /Punto importante.*víbora in difesa.*pallonetto/,
+    );
+    assert.doesNotMatch(describe(high), /40-40|vantaggio|spinto/);
+    assert.match(
+      describe({ ...high, killer: true, z: 1 }),
+      /Killer Point.*transizione/,
+    );
+    const foot = { ...wall, z: 1, shot: "Palla sui piedi", mate: 11 };
+    const other = {
+      ...high,
+      id: 11,
+      mate: foot.id,
+      c: 0,
+      p: 2,
+      important: false,
+    };
+    const pair = [foot, other];
+    assert.match(tactics(s, [foot], pair, true), /víbora di Luca.*split step/);
+    assert.match(
+      tactics(s, [other], pair, true),
+      /Punto importante.*sui piedi di A/,
+    );
+    assert.equal(describe(foot), "");
+    assert.match(tactics(s, [foot, foot, wall], [], true), /67%/);
   } finally {
     await vite.close();
   }

@@ -35,6 +35,7 @@ try {
         "Palla sui piedi",
         "Pallonetto",
         "Servizio",
+        "Uscita di Parete",
         "Vibora",
         "Volee",
       ],

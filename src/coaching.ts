@@ -1,3 +1,4 @@
+import { tactics } from "./tactics";
 import {
   type State,
   type Hit,
@@ -110,7 +111,6 @@ export function focus(s: State, a: Hit[], individual = false) {
     individual || part.length < 2
       ? ""
       : " " + player(s, +id) + " ne registra " + part.length + ".";
-  const rate = errors.length / group.length;
   const ties = ranked
     .slice(1)
     .filter(([, g]) => g.length === errors.length)
@@ -133,28 +133,95 @@ export function focus(s: State, a: Hit[], individual = false) {
     total +
     " eventi in zona." +
     (ties.length ? " Stesso numero in " + ties.join(" e ") + "." : "");
-  const drill =
-    errors[0].z === 0
-      ? "Alterna due volée profonde al centro e una chiusura. Verifica quanti errori arrivano prima della terza palla."
-      : errors[0].z === 1
-        ? "Verifica lo split step al colpo avversario. Confronta due serie di dieci avanzamenti, la seconda solo dopo una palla bassa."
-        : shot?.[0]?.startsWith("Servizio")
-          ? "Prova dieci servizi sul corpo. Conta le seconde palle necessarie."
-          : rate >= 0.5
-            ? "Alterna il pallonetto e la palla bassa al centro su dieci uscite dal fondo. Conta quante volte la coppia recupera la rete con ciascuna soluzione."
-            : "Su dieci pallonetti dal fondo, cerca gli ultimi tre metri. Annota separatamente le palle corte e quelle lunghe.";
   const recurring =
     shot && shot[1].length >= 2
       ? " " + shot[0] + ": " + mistakes(shot[1].length) + "."
       : "";
-  return (
-    priority +
-    who +
-    recurring +
-    "\nProva in campo: " +
-    drill.charAt(0).toLowerCase() +
-    drill.slice(1)
-  );
+  return priority + who + recurring;
+}
+export function advice(s: State, a: Hit[], all: Hit[], individual: boolean) {
+  const tactical = tactics(s, a, all, individual);
+  if (tactical) return tactical;
+  const pattern = opponentPattern(s, a, all);
+  if (individual && a.length) {
+    const errors = a.filter((h) => h.c);
+    const top = groupBy(errors, (h) => zones[h.z].toLowerCase())[0];
+    if (!top) return shotProfile(a) || run(a) || "Nessun errore annotato.";
+    const [zone, g] = top;
+    const shot = groupBy(
+      g.filter((h) => h.shot),
+      shotName,
+    )[0];
+    if (g.length === 1)
+      return (
+        pattern ||
+        shotProfile(a) ||
+        "Set " +
+          (g[0].set + 1) +
+          ", game " +
+          (g[0].game + 1) +
+          ". Un solo errore annotato in " +
+          zone +
+          "."
+      );
+    const [, f, u] = counts(g);
+    const [set, part] = groupBy(g, (h) => String(h.set + 1))[0];
+    const where = "in " + zone;
+    const detail =
+      shot && shot[1].length >= 2
+        ? shot[0] + ": " + mistakes(shot[1].length) + ". "
+        : "";
+    const lead =
+      f > u
+        ? "In " +
+          zone +
+          " hai registrato " +
+          f +
+          " forzati su " +
+          g.length +
+          " errori. "
+        : u === g.length
+          ? "Obiettivo: limitare gli errori " +
+            where +
+            ". Non forzati: " +
+            u +
+            " su " +
+            g.length +
+            ". "
+          : part.length > g.length / 2
+            ? "Nel set " +
+              set +
+              " si concentrano " +
+              part.length +
+              " dei tuoi " +
+              g.length +
+              " errori " +
+              where +
+              ". "
+            : "Obiettivo: limitare gli errori " +
+              where +
+              " (" +
+              g.length +
+              " su " +
+              errors.length +
+              "). ";
+    const tip =
+      shot?.[0] === "Pallonetto" && shot[1].length >= 2
+        ? f > u
+          ? "Quando hai poco tempo, cerca prima altezza per superare la rete e recuperare posizione."
+          : u === g.length
+            ? "Prova dieci pallonetti dal fondo e distingui quelli corti da quelli lunghi."
+            : part.length > g.length / 2
+              ? "Rivedi il set " +
+                set +
+                " e verifica se avevi il tempo di preparare il pallonetto."
+              : "Controlla la profondità del pallonetto prima di iniziare la salita."
+        : "";
+    return lead + detail + (pattern || tip || peak(a) || shotProfile(a));
+  }
+  return [focus(s, a, individual), pattern || peak(a)]
+    .filter(Boolean)
+    .join("\n");
 }
 const errorsOf = (g: Hit[]) => g.filter((h) => h.c !== 0);
 function rate(g: Hit[]) {
@@ -424,12 +491,7 @@ export function coaching(
   });
   const targets = groups.map(({ label, a }) => ({
     title: label,
-    text: [
-      trend(a),
-      focus(s, a, personal),
-      opponentPattern(s, a, all) || peak(a),
-      run(a),
-    ]
+    text: [trend(a), advice(s, a, all, personal), run(a)]
       .filter(Boolean)
       .join("\n"),
   }));

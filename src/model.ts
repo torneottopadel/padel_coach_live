@@ -27,7 +27,7 @@ const legacy = [
   "Bandeja",
   "Rullo",
   "Gancio",
-  "Uscita di parete",
+  "Uscita di Parete",
   "Controparete",
   "Altro",
 ];
@@ -36,6 +36,7 @@ export const catalog = [
   "Palla sui piedi",
   "Pallonetto",
   "Servizio",
+  "Uscita di Parete",
   "Vibora",
   "Volee",
 ];
@@ -60,6 +61,7 @@ export type Hit = {
   elapsed?: number;
   change?: number;
   killer?: boolean;
+  important?: boolean;
   // Replay metadata. IDs count original hit actions, including removed ones.
   id?: number;
   mate?: number;
@@ -106,7 +108,7 @@ export const initial = {
   defense: 3,
   terrain: 0,
   theme: 0,
-  catalogVersion: 2,
+  catalogVersion: 3,
   shots: catalog.map(defaultShot),
   actions: [] as Action[],
 };
@@ -123,7 +125,7 @@ export function loadSession(data?: Partial<State>): State {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
-  if (data?.shots && data.catalogVersion !== 2) {
+  if (data?.shots && (data.catalogVersion ?? 0) < 2) {
     const kept = data.shots.filter(
       ({ n, on }) =>
         !legacy.includes(n) ||
@@ -137,7 +139,12 @@ export function loadSession(data?: Partial<State>): State {
       n: catalog.find((c) => key(c) === key(x.n)) ?? x.n,
     }));
   }
-  state.catalogVersion = 2;
+  if (
+    (data?.catalogVersion ?? 0) < 3 &&
+    !state.shots.some((x) => key(x.n.trim()) === "uscita di parete")
+  )
+    state.shots = [...state.shots, defaultShot("Uscita di Parete")];
+  state.catalogVersion = 3;
   state.shots = state.shots
     .map((x) => (service(x.n) ? { n: x.n, on: [false, false, x.on[2]] } : x))
     .sort((a, b) => a.n.localeCompare(b.n, "it"));
@@ -283,6 +290,9 @@ export function replay(s: State) {
     s.fmt !== 6 &&
     sets.length > 0 &&
     (s.fmt !== 0 || sets.length >= 3 || Math.max(...wins) === 2);
+  // Derive only after replay so unlinking removes the inherited flag.
+  for (const h of hits)
+    if (h.mate != null && byId.get(h.mate)?.important) h.important = true;
   return {
     games,
     segments,

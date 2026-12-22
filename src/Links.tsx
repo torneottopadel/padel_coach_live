@@ -131,7 +131,11 @@ export function Moment({ s, h }: { s: State; h: Hit }) {
         {player(s, h.p)} · {teams[h.p >> 1]}
       </strong>
       <p>
-        {h.killer ? "Killer Point · " : ""}
+        {h.killer
+          ? "Killer Point · "
+          : h.important
+            ? "Punto importante · "
+            : ""}
         {h.shot || "Solo evento"} · {zones[h.z]}
       </p>
       <small>

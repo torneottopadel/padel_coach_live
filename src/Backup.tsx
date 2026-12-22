@@ -116,7 +116,8 @@ function readBackup(raw: string): Backup {
         }
         const h = a.hit;
         valid(
-          (h.killer === undefined || typeof h.killer === "boolean") &&
+          (h.important === undefined || typeof h.important === "boolean") &&
+            (h.killer === undefined || typeof h.killer === "boolean") &&
             Number.isFinite(h.x) &&
             h.x >= 0 &&
             h.x <= 10 &&

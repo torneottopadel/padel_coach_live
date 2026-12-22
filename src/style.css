@@ -1337,3 +1337,41 @@ dialog.shots {
     margin: 0;
   }
 }
+main .score {
+  margin-bottom: 0;
+}
+.importantPoint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #879bb74d;
+  border-radius: 24px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 650;
+  height: 30px;
+  min-height: 30px;
+  position: relative;
+  flex-shrink: 0;
+  margin: 7px auto 10px;
+  background: #8397ac14;
+  color: inherit;
+}
+.importantPoint svg {
+  color: #c48300;
+}
+.importantPoint[aria-pressed="true"] {
+  background: #ffcf44;
+  color: #24200c;
+  border-color: #ffc320;
+}
+.importantPoint[aria-pressed="true"] svg {
+  color: inherit;
+}
+
+.importantPoint::after {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
+}
