@@ -63,8 +63,9 @@ try {
   ]);
   await button("Annulla").tap();
   await button("Annulla").tap();
-  await button("Game").tap();
-  await p.locator("dialog .row").first().tap();
+  await button("Scheda").tap();
+  await button("Chiudi").tap();
+  await button("Aggiungi game a Home").tap();
   await button("Fine set").tap();
   await button("Conferma risultato").tap();
   const stopped = await button("Avvia prossimo set").innerText();

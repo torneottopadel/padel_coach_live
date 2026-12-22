@@ -25,6 +25,7 @@ import {
   ChevronDown,
   Download,
   Play,
+  IdCard,
 } from "lucide-react";
 import {
   sections,
@@ -364,7 +365,6 @@ function App({ start }: { start: State }) {
     stop: "Interrompi attività",
     beforeReport: "Report partita",
     settings: "Impostazioni",
-    game: short ? "Chi ha vinto il punto?" : "Chi ha vinto il game?",
     set: "Chiudi set",
     reset: "Nuova partita",
     report: "Report partita",
@@ -743,9 +743,6 @@ function App({ start }: { start: State }) {
                 : formats[s.fmt]}{" "}
           · {hits.length} eventi <ChevronDown size={14} />
         </button>
-        <button className="quick" onClick={() => open("insights")}>
-          Scheda
-        </button>
         <button className="quick liveTrigger" onClick={() => open("live")}>
           Report Live
         </button>
@@ -778,13 +775,9 @@ function App({ start }: { start: State }) {
           </button>
         ) : (
           <>
-            <button
-              disabled={pausedAt !== null}
-              className="primary"
-              onClick={() => open("game")}
-            >
-              <Plus />
-              {short ? "Punto" : "Game"}
+            <button className="primary" onClick={() => open("insights")}>
+              <IdCard />
+              Scheda
             </button>
             <button onClick={() => open("set")}>
               <Flag />
@@ -1023,16 +1016,6 @@ function App({ start }: { start: State }) {
               </button>
             </form>
           )}
-          {modal === "game" &&
-            order.map((t) => (
-              <button key={t} className="row" onClick={() => adjustScore(t)}>
-                <i className={"dot t" + t} />
-                {teams[t]}
-                <b>
-                  {order.map((i) => games[i] + Number(i === t)).join(" – ")}
-                </b>
-              </button>
-            ))}
           {modal === "set" && (
             <>
               <h2>
